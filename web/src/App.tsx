@@ -1,19 +1,57 @@
-import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { AppShell, type Tab } from './components/AppShell.tsx';
+import { useRoute, type Route } from './router.ts';
+import { Login } from './screens/Login.tsx';
+import { Onboarding } from './screens/Onboarding.tsx';
+import { Profile } from './screens/Profile.tsx';
+import { SessionProvider, useSession } from './session.tsx';
 
-interface Health {
-  mode: string;
-  version: string;
+interface Screen {
+  kicker: string;
+  title: string;
+  tab: Tab;
+  back?: string;
+  body: ReactNode;
+}
+
+function useScreen(route: Route): Screen {
+  const { t, p, user } = useSession();
+  const name = user?.name || '';
+  switch (route.name) {
+    case 'profile':
+      return { kicker: t('account'), title: t('profile'), tab: 'home', back: 'home', body: <Profile /> };
+    default:
+      return {
+        kicker: name ? p(['Namaste, ', 'Hello, ']) + name : 'Samay',
+        title: p(['Aaj ka plan', 'Today’s plan']),
+        tab: 'home',
+        body: <div className="muted">{t('loading')}</div>
+      };
+  }
+}
+
+function Routed() {
+  const route = useRoute();
+  const screen = useScreen(route);
+  return (
+    <AppShell kicker={screen.kicker} title={screen.title} tab={screen.tab} back={screen.back}>
+      {screen.body}
+    </AppShell>
+  );
+}
+
+function Gate() {
+  const { ready, user, t } = useSession();
+  if (!ready) return <div className="center-page muted">{t('loading')}</div>;
+  if (!user) return <Login />;
+  if (!user.onboarded) return <Onboarding />;
+  return <Routed />;
 }
 
 export function App() {
-  const [health, setHealth] = useState<Health | null>(null);
-  useEffect(() => {
-    fetch('/api/health').then((r) => r.json()).then(setHealth).catch(() => setHealth(null));
-  }, []);
   return (
-    <main style={{ padding: 24 }}>
-      <h1 style={{ fontSize: 44 }}>Samay</h1>
-      <p>{health ? `Server v${health.version} · mode ${health.mode}` : 'Server se connect ho raha hai…'}</p>
-    </main>
+    <SessionProvider>
+      <Gate />
+    </SessionProvider>
   );
 }

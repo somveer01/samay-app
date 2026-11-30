@@ -6,6 +6,7 @@ import '@fontsource/inter/700.css';
 import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/700.css';
 import './theme.css';
+import './components.css';
 import { App } from './App.tsx';
 
 createRoot(document.getElementById('root')!).render(
