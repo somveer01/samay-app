@@ -1,0 +1,23 @@
+node_modules/
+dist/
+dev-dist/
+coverage/
+
+# Database files (real user data never goes in git)
+server/data/
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

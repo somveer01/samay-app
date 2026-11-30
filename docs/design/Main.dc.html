@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<title>Samay — Time Management App</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4E89}a:hover{color:#143660}
+button{font-family:inherit;cursor:pointer}
+input,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #FBF9F4; color: #1B1A17; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; justify-content: flex-end">
+<div role="group" aria-label="{{ tx.langLabel }}" style="display: flex; gap: 4px; background: #ECE8DE; border-radius: 12px; padding: 4px">
+<sc-for list="{{ langs }}" as="l" hint-placeholder-count="2"><button onClick="{{ l.pick }}" aria-pressed="{{ l.on }}" style="min-height: 40px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 9px; font-size: 13px; font-weight: 700; background: {{ l.seg }}; color: #1B1A17">{{ l.label }}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 24px">
+<div style="width: 64px; height: 64px; border-radius: 20px; background: #FFD54A; display: flex; align-items: center; justify-content: center">
+<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1B1A17" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l3 2M9 2h6"></path></svg>
+</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 44px; font-weight: 700; line-height: 1">Samay</div>
+<div style="font-size: 16px; color: #5F5B53">{{ tx.loginTag }}</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px">{{ tx.loginTitle }}</h1>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 700">{{ tx.emailLabel }}
+<input type="email" value="{{ loginEmail }}" onChange="{{ typeEmail }}" placeholder="{{ tx.emailPh }}" autocomplete="email" style="min-height: 50px; box-sizing: border-box; border: 2px solid {{ emailBorder }}; border-radius: 14px; padding: 0 14px; font-size: 15px; font-weight: 500; background: #FFFFFF">
+</label>
+<sc-if value="{{ loginErr }}" hint-placeholder-val="{{ false }}"><div role="alert" style="margin-top: -8px; font-size: 13px; font-weight: 600; color: #A3330A">{{ tx.emailErr }}</div></sc-if>
+<div style="font-weight: 700">{{ tx.iAm }}</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ roleCards }}" as="r" hint-placeholder-count="2">
+<button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="text-align: left; min-height: 132px; border-radius: 18px; border: 2px solid {{ r.border }}; background: {{ r.bg }}; color: #1B1A17; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1B1A17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ r.icon }}"></path></svg>
+<span style="font-weight: 700; font-size: 16px">{{ r.title }}</span>
+<span style="font-size: 12px; color: #4A463F">{{ r.sub }}</span>
+</button>
+</sc-for>
+</div>
+<button onClick="{{ doLogin }}" style="min-height: 52px; border-radius: 14px; border: 0; background: #1B1A17; color: #FFFFFF; font-size: 16px; font-weight: 700">{{ tx.loginBtn }}</button>
+<div style="font-size: 13px; color: #5F5B53">{{ tx.loginNote }}</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ notLogin }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 12px; padding: 20px 20px 12px">
+<sc-if value="{{ showBack }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ back }}" aria-label="{{ tx.backAria }}" style="width: 44px; height: 44px; flex: none; border-radius: 14px; border: 1px solid #DDD8CC; background: #FFFFFF; color: #1B1A17; display: flex; align-items: center; justify-content: center; padding: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+</button>
+</sc-if>
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 12px; font-weight: 600; color: #8F3209">{{ kicker }}</div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 25px; line-height: 1.2">{{ heading }}</h1>
+</div>
+<sc-if value="{{ showAvatar }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ goProfile }}" aria-label="{{ tx.profileAria }}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; border: 0; background: #1D4E89; color: #FFFFFF; font-weight: 700; font-size: 17px; padding: 0">{{ initial }}</button>
+</sc-if>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 24px">
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="background: #FFD54A; border-radius: 20px; padding: 16px">
+<div style="font-size: 12px; font-weight: 700">{{ bestLabel }}</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700">{{ bestHours }}</div>
+<div style="font-size: 13px">{{ tx.frogLine }}</div>
+<button onClick="{{ goFocus }}" style="margin-top: 10px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: #1B1A17; color: #FFFFFF; font-weight: 700">{{ tx.startFocus }}</button>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px">Rule of 3</h2>
+<span style="font-size: 13px; color: #5F5B53">{{ doneLabel }}</span>
+</div>
+<sc-for list="{{ tasks }}" as="t" hint-placeholder-count="3">
+<div style="display: flex; gap: 10px; align-items: center; background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 10px">
+<button onClick="{{ t.toggle }}" aria-pressed="{{ t.done }}" aria-label="{{ tx.taskDoneAria }}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; border: 2px solid #1B1A17; background: {{ t.checkBg }}; color: #FFFFFF; font-size: 18px; font-weight: 700; padding: 0">{{ t.mark }}</button>
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 600; text-decoration: {{ t.strike }}">{{ t.name }}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px">
+<span style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: {{ t.qBg }}; color: {{ t.qFg }}">{{ t.qName }}</span>
+<sc-if value="{{ t.frog }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: #DDEFD9; color: #1F4D17">Frog task</span></sc-if>
+</div>
+</div>
+<button onClick="{{ t.remove }}" aria-label="{{ tx.removeAria }}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: #5F5B53; font-size: 22px">×</button>
+</div>
+</sc-for>
+<sc-if value="{{ canAdd }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px dashed #A8A193; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<input value="{{ newTask }}" onChange="{{ typeTask }}" placeholder="{{ tx.newTaskPh }}" aria-label="{{ tx.newTaskPh }}" style="min-height: 44px; box-sizing: border-box; border: 1px solid #C9C3B5; border-radius: 10px; padding: 0 12px; font-size: 14px">
+<div style="display: flex; gap: 8px">
+<sc-for list="{{ newFlags }}" as="f" hint-placeholder-count="2"><button onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid #1B1A17; background: {{ f.bg }}; color: {{ f.fg }}; font-weight: 600">{{ f.label }}</button></sc-for>
+</div>
+<div style="font-size: 13px; color: #5F5B53">{{ tx.advice }} <b style="color: #1B1A17">{{ newAdvice }}</b></div>
+<button onClick="{{ addTask }}" style="min-height: 44px; border-radius: 10px; border: 0; background: #B8430F; color: #FFFFFF; font-weight: 700">{{ tx.addTask }}</button>
+</div>
+</sc-if>
+<sc-if value="{{ isFull }}" hint-placeholder-val="{{ true }}"><div style="font-size: 13px; color: #5F5B53">{{ tx.fullNote }}</div></sc-if>
+<button onClick="{{ nextLesson.open }}" style="display: flex; align-items: center; gap: 12px; text-align: left; min-height: 72px; border-radius: 16px; border: 0; background: #1D4E89; color: #FFFFFF; padding: 12px 14px">
+<span style="flex: 1"><span style="display: block; font-size: 12px; font-weight: 600; color: #CFE0F5">{{ nextLesson.kicker }}</span><span style="display: block; font-weight: 700; font-size: 15px">{{ nextLesson.title }}</span></span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700">{{ learnCount }}</span>
+</button>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ shortcuts }}" as="s" hint-placeholder-count="4"><button onClick="{{ s.go }}" style="text-align: left; min-height: 72px; border-radius: 16px; border: 1px solid #E5E0D5; background: #FFFFFF; color: #1B1A17; padding: 12px"><span style="display: block; font-weight: 700">{{ s.title }}</span><span style="display: block; font-size: 12px; color: #5F5B53">{{ s.sub }}</span></button></sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLearn }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between"><span style="font-weight: 700">{{ tx.courseTitle }}</span><span style="font-weight: 700">{{ learnCount }}</span></div>
+<div style="height: 10px; border-radius: 5px; background: #ECE8DE; overflow: hidden"><div style="height: 10px; width: {{ learnPct }}; background: #1F6B2E"></div></div>
+</div>
+<sc-for list="{{ modules }}" as="m" hint-placeholder-count="5">
+<button onClick="{{ m.open }}" style="display: flex; align-items: center; gap: 12px; text-align: left; min-height: 76px; border-radius: 16px; border: 1px solid #E5E0D5; background: #FFFFFF; color: #1B1A17; padding: 12px">
+<span style="width: 44px; height: 44px; flex: none; border-radius: 12px; background: {{ m.badge }}; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700">{{ m.num }}</span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 700; font-size: 15px">{{ m.title }}</span><span style="display: block; font-size: 12px; color: #5F5B53">{{ m.sub }}</span></span>
+<span style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: {{ m.chipBg }}; color: {{ m.chipFg }}">{{ m.status }}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLesson }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="background: #FFD54A; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 12px; font-weight: 700">{{ tx.intro }}</div>
+<div style="font-size: 15px">{{ lesson.intro }}</div>
+</div>
+<sc-for list="{{ lesson.sections }}" as="sec" hint-placeholder-count="3">
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 14px">
+<h2 style="margin: 0 0 8px; font-family: 'Space Grotesk', sans-serif; font-size: 17px">{{ sec.title }}</h2>
+<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ sec.items }}" as="it" hint-placeholder-count="3"><li>{{ it.text }}</li></sc-for>
+</ul>
+</div>
+</sc-for>
+<div style="background: #1B1A17; color: #FFFFFF; border-radius: 16px; padding: 16px"><div style="font-weight: 700; color: #FFD54A">{{ tx.takeaway }}</div><div>{{ lesson.conclusion }}</div></div>
+<button onClick="{{ lesson.goExercise }}" style="min-height: 52px; border-radius: 14px; border: 0; background: #B8430F; color: #FFFFFF; font-size: 15px; font-weight: 700">{{ lesson.exLabel }}</button>
+<button onClick="{{ lesson.toggleRead }}" aria-pressed="{{ lesson.isRead }}" style="min-height: 48px; border-radius: 14px; border: 1px solid #1B1A17; background: {{ lesson.readBg }}; color: {{ lesson.readFg }}; font-weight: 700">{{ lesson.readLabel }}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLogTab }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 6px; background: #ECE8DE; border-radius: 14px; padding: 4px; margin-bottom: 14px">
+<sc-for list="{{ logSwitch }}" as="s" hint-placeholder-count="2"><button onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="flex: 1; min-height: 44px; border: 0; border-radius: 10px; font-weight: 700; background: {{ s.bg }}; color: #1B1A17">{{ s.label }}</button></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLog }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #5F5B53">{{ tx.logHint }} {{ filledLabel }}</div>
+<sc-for list="{{ slots }}" as="h" hint-placeholder-count="8">
+<div style="background: #FFFFFF; border: 1px solid {{ h.border }}; border-radius: 14px">
+<button onClick="{{ h.open }}" aria-expanded="{{ h.isOpen }}" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: #1B1A17; text-align: left; padding: 8px 12px">
+<span style="width: 50px; flex: none; font-size: 12px; font-weight: 700; color: #5F5B53">{{ h.time }}</span>
+<span style="flex: 1; min-width: 0; font-weight: 600">{{ h.label }}</span>
+<span style="flex: none; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: {{ h.qBg }}; color: {{ h.qFg }}">{{ h.qName }}</span>
+</button>
+<sc-if value="{{ h.isOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px">
+<input value="{{ h.task }}" onChange="{{ h.type }}" placeholder="{{ tx.taskPh }}" aria-label="{{ tx.taskPh }}" style="min-height: 44px; box-sizing: border-box; border: 1px solid #C9C3B5; border-radius: 10px; padding: 0 12px; font-size: 14px">
+<sc-for list="{{ h.groups }}" as="g" hint-placeholder-count="4">
+<div>
+<div style="font-size: 12px; font-weight: 600; margin-bottom: 4px">{{ g.title }}</div>
+<div style="display: flex; gap: 6px">
+<sc-for list="{{ g.options }}" as="o" hint-placeholder-count="2"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid #1B1A17; font-size: 13px; font-weight: 600; background: {{ o.bg }}; color: {{ o.fg }}">{{ o.label }}</button></sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isReport }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px">{{ tx.matrixTitle }}</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ matrix }}" as="m" hint-placeholder-count="4"><div style="border-radius: 16px; padding: 12px; min-height: 108px; background: {{ m.bg }}; color: {{ m.fg }}"><div style="font-size: 12px; font-weight: 600">{{ m.axis }}</div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">{{ m.pct }}</div><div style="font-weight: 700">{{ m.action }}</div><div style="font-size: 12px">{{ m.hours }}</div></div></sc-for>
+</div>
+<sc-for list="{{ charts }}" as="c" hint-placeholder-count="2">
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 700">{{ c.title }}</div>
+<sc-for list="{{ c.rows }}" as="r" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="width: 104px; flex: none">{{ r.label }}</span><span style="flex: 1; height: 12px; border-radius: 6px; background: #ECE8DE; overflow: hidden"><span style="display: block; height: 12px; width: {{ r.width }}; background: {{ r.color }}"></span></span><span style="width: 38px; flex: none; text-align: right; font-weight: 700">{{ r.pct }}</span></div>
+</sc-for>
+</div>
+</sc-for>
+<div style="background: #1B1A17; color: #FFFFFF; border-radius: 16px; padding: 16px"><div style="font-weight: 700; color: #FFD54A">{{ tx.insightTitle }}</div><div>{{ insight }}</div><div style="margin-top: 6px">{{ tx.bestTime }} <b>{{ bestHours }}</b></div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isFocus }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; gap: 8px">
+<sc-for list="{{ modes }}" as="m" hint-placeholder-count="2"><button onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="flex: 1; min-height: 56px; border-radius: 14px; border: 1px solid #1B1A17; background: {{ m.bg }}; color: {{ m.fg }}; padding: 6px"><span style="display: block; font-weight: 700">{{ m.name }}</span><span style="display: block; font-size: 12px">{{ m.detail }}</span></button></sc-for>
+</div>
+<div style="background: #1B1A17; color: #FFFFFF; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; align-items: center; gap: 12px">
+<div style="font-weight: 700; color: #FFD54A">{{ phaseLabel }}</div>
+<div role="timer" style="font-family: 'Space Grotesk', sans-serif; font-size: 76px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums">{{ clock }}</div>
+<div style="width: 100%; height: 8px; border-radius: 4px; background: #46433C; overflow: hidden"><div style="height: 8px; width: {{ progress }}; background: #FFD54A"></div></div>
+<div style="font-size: 13px">{{ roundLabel }}</div>
+<div style="display: flex; gap: 8px; width: 100%">
+<button onClick="{{ startStop }}" style="flex: 2; min-height: 48px; border-radius: 12px; border: 0; background: #FFD54A; color: #1B1A17; font-weight: 700; font-size: 15px">{{ startLabel }}</button>
+<button onClick="{{ skip }}" style="flex: 1; min-height: 48px; border-radius: 12px; border: 1px solid #FFFFFF; background: transparent; color: #FFFFFF; font-weight: 700">Skip</button>
+<button onClick="{{ reset }}" style="flex: 1; min-height: 48px; border-radius: 12px; border: 1px solid #FFFFFF; background: transparent; color: #FFFFFF; font-weight: 700">Reset</button>
+</div>
+<button onClick="{{ toggleFast }}" aria-pressed="{{ fast }}" style="min-height: 44px; border: 0; background: transparent; color: #FFFFFF; text-decoration: underline; font-size: 13px">{{ fastLabel }}</button>
+</div>
+<div style="font-size: 13px; color: #5F5B53">{{ tx.breakNote }}</div>
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 700">{{ tx.notebookTitle }}</div>
+<div style="font-size: 13px; color: #5F5B53">{{ tx.notebookSub }}</div>
+<div style="display: flex; gap: 8px"><input value="{{ thought }}" onChange="{{ typeThought }}" placeholder="{{ tx.thoughtPh }}" aria-label="{{ tx.thoughtPh }}" style="flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; border: 1px solid #C9C3B5; border-radius: 10px; padding: 0 12px; font-size: 14px"><button onClick="{{ quickSave }}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #B8430F; color: #FFFFFF; font-weight: 700">Save</button></div>
+<button onClick="{{ goDistract }}" style="min-height: 44px; border: 0; background: transparent; color: #1D4E89; font-weight: 700; text-align: left; padding: 0">{{ thoughtCount }}</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isGoals }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 8px">
+<sc-for list="{{ goalTabs }}" as="g" hint-placeholder-count="2"><button onClick="{{ g.pick }}" aria-pressed="{{ g.on }}" style="flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid #1B1A17; font-weight: 700; background: {{ g.bg }}; color: {{ g.fg }}">{{ g.label }}</button></sc-for>
+</div>
+<label style="display: flex; flex-direction: column; gap: 4px; font-weight: 700">{{ tx.mainGoal }}<textarea value="{{ goalMain }}" onChange="{{ typeGoal }}" rows="2" style="border: 2px solid #1B1A17; border-radius: 12px; padding: 10px; font-size: 14px; font-weight: 500; resize: none"></textarea></label>
+<div style="display: flex; align-items: center; gap: 10px"><span style="flex: 1; height: 10px; border-radius: 5px; background: #ECE8DE; overflow: hidden"><span style="display: block; height: 10px; width: {{ goalWidth }}; background: #B8430F"></span></span><span style="font-weight: 700">{{ goalScore }}</span></div>
+<sc-for list="{{ smart }}" as="s" hint-placeholder-count="5">
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 12px; display: flex; gap: 12px">
+<div style="width: 36px; height: 36px; flex: none; border-radius: 10px; background: {{ s.badge }}; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">{{ s.letter }}</div>
+<label style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 700">{{ s.name }}</span><span style="font-size: 12px; color: #5F5B53">{{ s.hint }}</span><textarea value="{{ s.value }}" onChange="{{ s.type }}" rows="2" style="border: 1px solid #C9C3B5; border-radius: 10px; padding: 8px; font-size: 13px; resize: none"></textarea></label>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isTools }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ toolList }}" as="t" hint-placeholder-count="8"><button onClick="{{ t.go }}" style="display: flex; align-items: center; gap: 12px; text-align: left; min-height: 72px; border-radius: 16px; border: 1px solid #E5E0D5; background: #FFFFFF; color: #1B1A17; padding: 12px"><span style="width: 40px; height: 40px; flex: none; border-radius: 12px; background: #FFD54A; display: flex; align-items: center; justify-content: center; font-weight: 700">{{ t.module }}</span><span style="flex: 1"><span style="display: block; font-weight: 700; font-size: 15px">{{ t.title }}</span><span style="display: block; font-size: 12px; color: #5F5B53">{{ t.sub }}</span></span></button></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isWeek }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 4px">
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="7"><button onClick="{{ d.pick }}" aria-pressed="{{ d.on }}" style="flex: 1; min-width: 0; min-height: 44px; border-radius: 10px; border: 1px solid #1B1A17; padding: 0; font-size: 12px; font-weight: 700; background: {{ d.bg }}; color: {{ d.fg }}">{{ d.label }}</button></sc-for>
+</div>
+<div style="font-size: 13px; color: #5F5B53">{{ tx.weekHint }}</div>
+<sc-for list="{{ blocks }}" as="b" hint-placeholder-count="8"><button onClick="{{ b.cycle }}" style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-radius: 12px; border: 1px solid #E5E0D5; background: #FFFFFF; color: #1B1A17; text-align: left; padding: 8px 12px"><span style="width: 78px; flex: none; font-size: 12px; font-weight: 700; color: #5F5B53">{{ b.time }}</span><span style="flex: 1; font-weight: 600">{{ b.category }}</span><span style="font-size: 12px; color: #5F5B53">{{ b.hours }}</span></button></sc-for>
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-weight: 700">{{ tx.distTitle }}</div>
+<sc-for list="{{ dist }}" as="c" hint-placeholder-count="9">
+<div style="display: flex; align-items: center; gap: 8px; border-top: 1px solid #EFEBE2; padding-top: 6px">
+<div style="flex: 1; min-width: 0"><div style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 600">{{ c.name }}</span><span>{{ c.actual }} / {{ c.ideal }}</span></div><div style="height: 8px; border-radius: 4px; background: #ECE8DE; overflow: hidden"><div style="height: 8px; width: {{ c.actual }}; background: #1D4E89"></div></div><div style="height: 4px; margin-top: 2px; width: {{ c.ideal }}; background: #B8430F"></div></div>
+<button onClick="{{ c.less }}" aria-label="{{ tx.lessAria }}" style="width: 44px; height: 44px; flex: none; border-radius: 10px; border: 1px solid #C9C3B5; background: #FFFFFF; color: #1B1A17; font-size: 18px">−</button>
+<button onClick="{{ c.more }}" aria-label="{{ tx.moreAria }}" style="width: 44px; height: 44px; flex: none; border-radius: 10px; border: 1px solid #C9C3B5; background: #FFFFFF; color: #1B1A17; font-size: 18px">+</button>
+</div>
+</sc-for>
+<div style="font-size: 12px; color: #5F5B53">{{ tx.legend }} {{ idealTotal }}</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDistract }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-weight: 700">{{ tx.freqTitle }}</div>
+<sc-for list="{{ freq }}" as="r" hint-placeholder-count="7">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px"><span style="width: 128px; flex: none">{{ r.label }}</span><span style="flex: 1; height: 10px; border-radius: 5px; background: #ECE8DE; overflow: hidden"><span style="display: block; height: 10px; width: {{ r.pct }}; background: #B8430F"></span></span><span style="width: 34px; flex: none; text-align: right; font-weight: 700">{{ r.pct }}</span></div>
+</sc-for>
+</div>
+<div style="font-size: 13px; color: #5F5B53">{{ tx.distHint }}</div>
+<sc-for list="{{ thoughts }}" as="d" hint-placeholder-count="4">
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 600">{{ d.text }}</div>
+<div style="display: flex; gap: 8px"><button onClick="{{ d.cycleType }}" style="flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid #1D4E89; background: #E4EDF8; color: #143660; font-size: 12px; font-weight: 700">{{ d.type }}</button><button onClick="{{ d.cycleAction }}" style="flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid #1B1A17; background: #FFFFFF; color: #1B1A17; font-size: 12px; font-weight: 700">{{ d.action }}</button></div>
+</div>
+</sc-for>
+<button onClick="{{ goFocus }}" style="min-height: 48px; border-radius: 12px; border: 0; background: #1B1A17; color: #FFFFFF; font-weight: 700">{{ tx.distBtn }}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isQuiz }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 13px; color: #5F5B53">{{ tx.quizIntro }}</div>
+<sc-for list="{{ quiz }}" as="q" hint-placeholder-count="5">
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 600">{{ q.question }}</div>
+<div style="display: flex; gap: 8px"><sc-for list="{{ q.options }}" as="o" hint-placeholder-count="2"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid #1B1A17; font-weight: 700; background: {{ o.bg }}; color: {{ o.fg }}">{{ o.label }}</button></sc-for></div>
+<sc-if value="{{ q.answered }}" hint-placeholder-val="{{ false }}"><div style="background: #FFF1C2; border-radius: 10px; padding: 10px; font-size: 13px"><b>{{ tx.advice }} </b>{{ q.feedback }}</div></sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isEnergy }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 13px; color: #5F5B53">{{ tx.energyHint }}</div>
+<sc-for list="{{ energies }}" as="e" hint-placeholder-count="4">
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between"><span style="font-weight: 700; font-size: 15px">{{ e.name }}</span><span style="font-weight: 700; color: #8F3209">{{ e.score }}</span></div>
+<sc-for list="{{ e.items }}" as="i" hint-placeholder-count="3"><button onClick="{{ i.toggle }}" aria-pressed="{{ i.on }}" style="min-height: 44px; border-radius: 10px; border: 1px solid #C9C3B5; text-align: left; padding: 8px 12px; background: {{ i.bg }}; color: #1B1A17; font-size: 13px">{{ i.mark }} {{ i.text }}</button></sc-for>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isTech }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px; padding: 12px; display: flex; align-items: center; gap: 8px">
+<div style="flex: 1"><div style="font-weight: 700">{{ tx.socialTitle }}</div><div style="font-size: 13px; color: #5F5B53">{{ socialLabel }}</div></div>
+<button onClick="{{ socialLess }}" aria-label="{{ tx.lessAria }}" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #1B1A17; background: #FFFFFF; color: #1B1A17; font-size: 18px">−</button>
+<button onClick="{{ socialMore }}" aria-label="{{ tx.moreAria }}" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #1B1A17; background: #FFFFFF; color: #1B1A17; font-size: 18px">+</button>
+</div>
+<sc-for list="{{ techniques }}" as="t" hint-placeholder-count="9">
+<div style="background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 16px">
+<button onClick="{{ t.open }}" aria-expanded="{{ t.isOpen }}" style="width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: #1B1A17; text-align: left; padding: 10px 12px"><span style="flex: 1"><span style="display: block; font-weight: 700">{{ t.name }}</span><span style="display: block; font-size: 12px; color: #5F5B53">{{ t.group }}</span></span><span style="font-size: 20px">{{ t.sign }}</span></button>
+<sc-if value="{{ t.isOpen }}" hint-placeholder-val="{{ false }}"><div style="padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px"><div>{{ t.how }}</div><button onClick="{{ t.practice }}" aria-pressed="{{ t.done }}" style="min-height: 44px; border-radius: 10px; border: 1px solid #1B1A17; font-weight: 700; background: {{ t.bg }}; color: {{ t.fg }}">{{ t.doneLabel }}</button></div></sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isProfile }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 14px; background: #FFFFFF; border: 1px solid #E5E0D5; border-radius: 18px; padding: 16px">
+<div style="width: 60px; height: 60px; flex: none; border-radius: 30px; background: #1D4E89; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700">{{ initial }}</div>
+<div style="min-width: 0"><div style="font-weight: 700; font-size: 17px">{{ userName }}</div><div style="font-size: 13px; color: #5F5B53; overflow-wrap: anywhere">{{ email }}</div><div style="margin-top: 4px; display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: #FFD54A">{{ roleName }}</div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 700">{{ tx.roleLabel }}</div>
+<div style="display: flex; gap: 8px"><sc-for list="{{ roleChips }}" as="r" hint-placeholder-count="2"><button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="flex: 1; min-height: 48px; border-radius: 12px; border: 1px solid #1B1A17; font-weight: 700; background: {{ r.bg }}; color: {{ r.fg }}">{{ r.title }}</button></sc-for></div>
+<div style="font-size: 12px; color: #5F5B53">{{ tx.roleNote }}</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 700">{{ tx.langLabel }}</div>
+<div style="display: flex; gap: 8px"><sc-for list="{{ langs }}" as="l" hint-placeholder-count="2"><button onClick="{{ l.pick }}" aria-pressed="{{ l.on }}" style="flex: 1; min-height: 48px; border-radius: 12px; border: 1px solid #1B1A17; font-weight: 700; background: {{ l.bg }}; color: {{ l.fg }}">{{ l.label }}</button></sc-for></div>
+</div>
+<button onClick="{{ logout }}" style="min-height: 48px; border-radius: 12px; border: 1px solid #A3330A; background: #FFFFFF; color: #A3330A; font-weight: 700">{{ tx.logout }}</button>
+</div>
+</sc-if>
+
+</div>
+
+<nav aria-label="Main" style="display: flex; border-top: 1px solid #E5E0D5; background: #FFFFFF; padding: 8px 8px 14px">
+<sc-for list="{{ nav }}" as="n" hint-placeholder-count="5">
+<button onClick="{{ n.go }}" aria-current="{{ n.current }}" style="flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 14px; background: {{ n.bg }}; color: #1B1A17; font-size: 12px; font-weight: 700; padding: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>
+<span>{{ n.label }}</span>
+</button>
+</sc-for>
+</nav>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["login","home","learn","lesson","log","report","focus","goals","tools","week","distract","quiz","energy","tech","profile"],"default":"login"},"lang":{"editor":"enum","options":["hi","en"],"default":"hi"},"role":{"editor":"enum","options":["student","pro"],"default":"student"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = {
+    screen: null, lang: null, role: null, email: null,
+    loginEmail: '', loginRole: 'student', loginErr: false,
+    tasks: null, newTask: '', newU: false, newI: true, nextId: 10,
+    log: null, openHour: null,
+    mode: null, phase: 'work', round: 1, left: null, running: false, fast: false,
+    thought: '', thoughts: null,
+    goalTab: 0, goals: null,
+    day: 0, plan: null, ideal: null,
+    quiz: {}, energy: { '0-0': true, '0-2': true, '1-0': true, '2-1': true, '3-0': true, '3-2': true },
+    openTech: 0, practiced: {}, social: 45,
+    lessonIdx: 0, read: { 0: true }
+  };
+
+  componentDidMount() {
+    this.timer = setInterval(() => {
+      const s = this.state;
+      if (!s.running) return;
+      const step = s.fast ? 60 : 1;
+      const left = this.curLeft();
+      if (left > step) this.setState({ left: left - step });
+      else this.nextPhase();
+    }, 1000);
+  }
+  componentWillUnmount() { clearInterval(this.timer); }
+
+  role() { return this.state.role || this.props.role || 'student'; }
+  li() { return (this.state.lang || this.props.lang || 'hi') === 'en' ? 1 : 0; }
+  curMode() { return this.state.mode || (this.role() === 'pro' ? 'classic' : 'student'); }
+  config(mode) { return mode === 'classic' ? { work: 25, brk: 5, long: 15, rounds: 4 } : { work: 50, brk: 10, long: 30, rounds: 2 }; }
+  curLeft() { return this.state.left == null ? this.config(this.curMode()).work * 60 : this.state.left; }
+  nextPhase() {
+    const s = this.state, c = this.config(this.curMode());
+    let phase = 'work', round = s.round;
+    if (s.phase === 'work') phase = s.round >= c.rounds ? 'long' : 'brk';
+    else round = s.phase === 'long' ? 1 : s.round + 1;
+    this.setState({ phase: phase, round: round, left: c[phase] * 60, running: false });
+  }
+  hourName(h) { const x = h % 24, n = x % 12 === 0 ? 12 : x % 12; return n + (x < 12 ? ' am' : ' pm'); }
+  chip(on) { return { on: on, bg: on ? '#1B1A17' : '#FFFFFF', fg: on ? '#FFFFFF' : '#1B1A17' }; }
+
+  dict() {
+    return {
+      loginTag: ['Apna samay, apne haath mein.', 'Own your time, one hour at a time.'],
+      loginTitle: ['Login karo', 'Log in'],
+      emailLabel: ['Email ID', 'Email address'],
+      emailPh: ['aap@example.com', 'you@example.com'],
+      emailErr: ['Sahi email ID daalo, jaise naam@gmail.com', 'Enter a valid email, like name@gmail.com'],
+      iAm: ['Main hoon...', 'I am a...'],
+      loginBtn: ['Aage badho', 'Continue'],
+      loginNote: ['Aap jo chunoge, usi hisaab se examples, timer aur planner badal jayenge. Baad mein Profile se badal sakte ho.', 'Your choice sets the examples, timer and planner. You can change it later in Profile.'],
+      langLabel: ['Bhasha', 'Language'],
+      backAria: ['Wapas', 'Back'],
+      profileAria: ['Profile kholo', 'Open profile'],
+      frogLine: ['Eat the Frog: sabse mushkil task isi time karo.', 'Eat the Frog: do your hardest task in this window.'],
+      startFocus: ['Focus shuru karo', 'Start focus'],
+      taskDoneAria: ['Task poora mark karo', 'Mark task done'],
+      removeAria: ['Task hatao', 'Remove task'],
+      newTaskPh: ['Naya bada task likho', 'Add a big task'],
+      advice: ['Salah:', 'Tip:'],
+      addTask: ['Task add karo', 'Add task'],
+      fullNote: ['3 bade tasks ho gaye. Isse zyada overwhelm karta hai.', 'That’s 3 big tasks. More than this gets overwhelming.'],
+      courseTitle: ['Course progress', 'Course progress'],
+      intro: ['INTRODUCTION', 'INTRODUCTION'],
+      takeaway: ['Conclusion', 'Conclusion'],
+      logHint: ['Kisi ghante par tap karo aur likho kya kiya.', 'Tap an hour and log what you did.'],
+      taskPh: ['Is ghante mein kya kiya?', 'What did you do this hour?'],
+      matrixTitle: ['Urgent–Important Matrix', 'Urgent–Important Matrix'],
+      insightTitle: ['Aapke liye insight', 'Your insight'],
+      bestTime: ['Sabse productive time:', 'Most productive time:'],
+      breakNote: ['Break mein kuch mat padho, kuch mat dekho. Ek time par ek hi task.', 'During breaks, don’t read or watch anything. One task at a time.'],
+      notebookTitle: ['Distraction Notebook', 'Distraction notebook'],
+      notebookSub: ['Dimaag mein koi soch aayi? Likho aur wapas kaam par.', 'A thought popped up? Jot it down and get back to work.'],
+      thoughtPh: ['Soch likho', 'Write the thought'],
+      mainGoal: ['Mera main goal kya hai?', 'What is my main goal?'],
+      weekHint: ['Category badalne ke liye block par tap karo.', 'Tap a block to change its category.'],
+      distTitle: ['Hafte ka hisaab: asli vs ideal', 'Your week: actual vs ideal'],
+      legend: ['Neela = asli time, narangi = ideal. Ideal total:', 'Blue = actual, orange = ideal. Ideal total:'],
+      lessAria: ['Kam karo', 'Decrease'],
+      moreAria: ['Badhao', 'Increase'],
+      freqTitle: ['Aapko sabse zyada kya distract karta hai?', 'What distracts you most?'],
+      distHint: ['Type ya action badalne ke liye us par tap karo.', 'Tap a type or action to change it.'],
+      distBtn: ['Nayi soch Focus screen se likho', 'Log new thoughts from the Focus screen'],
+      quizIntro: ['Jis task ko aap taal rahe ho, uske baare mein socho aur imaandari se jawab do.', 'Think of a task you keep putting off and answer honestly.'],
+      energyHint: ['Jis sawaal ka jawab "haan" hai, us par tap karo.', 'Tap every question you can answer “yes” to.'],
+      socialTitle: ['Social media limit', 'Social media limit'],
+      roleLabel: ['Main hoon', 'I am a'],
+      roleNote: ['Role badalne par examples, timer aur weekly categories badal jaate hain.', 'Switching role changes the examples, timer and weekly categories.'],
+      logout: ['Logout', 'Log out']
+    };
+  }
+
+  content(role, li) {
+    const P = (p) => p[li];
+    const pro = role === 'pro';
+    const tasks = (pro
+      ? [[['Client report poori karna', 'Finish the client report'], true, true, false], [['Naye course ka 1 lesson', 'One lesson of the new course'], false, true, true]]
+      : [[['Physics ke 20 sawaal practice', 'Practise 20 physics questions'], true, true, false], [['Assignment ka outline banana', 'Outline the assignment'], false, true, true]]
+    ).map((t, i) => ({ id: i + 1, name: P(t[0]), u: t[1], i: t[2], done: t[3] }));
+    const logRows = pro ? {
+      6: [['Walk aur exercise', 'Walk and exercise'], 'N', 'Y', 'High', 'Productive'],
+      8: [['Office ka safar', 'Commute'], 'Y', 'N', 'Low', 'Neutral'],
+      9: [['Emails aur planning', 'Emails and planning'], 'Y', 'Y', 'High', 'Productive'],
+      10: [['Deep work: report', 'Deep work: report'], 'N', 'Y', 'High', 'Productive'],
+      12: [['Team meeting', 'Team meeting'], 'Y', 'N', 'Medium', 'Neutral'],
+      15: [['Social media', 'Social media'], 'N', 'N', 'Low', 'Not Productive'],
+      17: [['Client calls', 'Client calls'], 'Y', 'Y', 'Medium', 'Productive'],
+      21: [['Series dekhna', 'Watching a series'], 'N', 'N', 'Low', 'Not Productive']
+    } : {
+      5: [['Uthna aur fresh hona', 'Wake up, freshen up'], 'N', 'Y', 'Medium', 'Neutral'],
+      6: [['Yoga aur exercise', 'Yoga and exercise'], 'N', 'Y', 'High', 'Productive'],
+      7: [['Nashta', 'Breakfast'], 'Y', 'N', 'Medium', 'Neutral'],
+      9: [['College lecture', 'College lecture'], 'Y', 'Y', 'High', 'Productive'],
+      10: [['Self-study: Physics', 'Self-study: Physics'], 'N', 'Y', 'High', 'Productive'],
+      11: [['Doston se chat', 'Chatting with friends'], 'Y', 'N', 'Medium', 'Neutral'],
+      14: [['Reels dekhna', 'Watching reels'], 'N', 'N', 'Low', 'Not Productive'],
+      16: [['Assignment', 'Assignment'], 'Y', 'Y', 'Medium', 'Productive'],
+      20: [['Series dekhna', 'Watching a series'], 'N', 'N', 'Low', 'Not Productive']
+    };
+    const log = {};
+    Object.keys(logRows).forEach((h) => { const r = logRows[h]; log[h] = [P(r[0]), r[1], r[2], r[3], r[4]]; });
+    const goals = [
+      pro
+        ? { main: P(['6 mahine mein team lead banna', 'Become a team lead in 6 months']), f: [P(['Har hafte 3 ghante leadership skills aur ek certification par', '3 hours a week on leadership skills and one certification']), P(['Har mahine 1 project lead karna', 'Lead one project every month']), '', '', ''] }
+        : { main: P(['3 mahine mein internship paana', 'Land an internship in 3 months']), f: [P(['Hafte mein 4 din, 1 ghanta internship dhoondhna, resume aur LinkedIn', '1 hour, 4 days a week on internship search, resume and LinkedIn']), P(['Har hafte 5 applications aur 2 professionals se connect', '5 applications and 2 new professional contacts every week']), '', '', ''] },
+      { main: P(['Regular workout karke fit hona', 'Work out regularly to get fit']), f: [P(['Cardio aur strength dono', 'A mix of cardio and strength']), P(['Hafte mein 4 baar, 45 minute', '4 times a week, 45 minutes']), P(['2 cardio + 2 strength session se shuru', 'Start with 2 cardio + 2 strength sessions']), '', ''] }
+    ];
+    const thoughts = (pro
+      ? [[['Kal ki presentation abhi adhoori hai', 'Tomorrow’s presentation is unfinished'], 1, 1], [['Appraisal achha nahi gaya toh?', 'What if my appraisal goes badly?'], 5, 2], [['Bijli ka bill bharna hai', 'Pay the electricity bill'], 0, 1], [['Manager ko project update dena hai', 'Send the project update to my manager'], 4, 0]]
+      : [[['Assignment Thursday se pehle khatam karna hai', 'Finish the assignment before Thursday'], 1, 1], [['Exam mein fail ho gaya toh?', 'What if I fail the exam?'], 5, 2], [['Dost ko birthday wish karna hai', 'Wish my friend happy birthday'], 0, 0], [['Teacher se exam ke baare mein baat karni hai', 'Talk to my teacher about the exam'], 4, 3]]
+    ).map((x) => ({ text: P(x[0]), t: x[1], a: x[2] }));
+    const weekday = pro ? [7, 0, 2, 3, 2, 5, 6, 7] : [7, 0, 2, 3, 4, 5, 6, 7];
+    const weekend = [7, 0, 1, 4, 6, 5, 6, 7];
+    return {
+      tasks: tasks, log: log, goals: goals, thoughts: thoughts,
+      plan: [0, 1, 2, 3, 4, 5, 6].map((d) => (d < 5 ? weekday : weekend).slice()),
+      ideal: pro ? [5, 5, 30, 10, 5, 5, 10, 30, 0] : [5, 5, 30, 10, 10, 5, 5, 30, 0],
+      cats: (pro
+        ? [['Wellness', 'Wellness'], ['Goals', 'Goals'], ['Office ka kaam', 'Office work'], ['Meetings', 'Meetings'], ['Skill seekhna', 'Skill learning'], ['Ghar ke kaam', 'House chores'], ['Family / Social', 'Family / Social'], ['Neend', 'Sleep'], ['Other', 'Other']]
+        : [['Wellness', 'Wellness'], ['Goals', 'Goals'], ['School / College', 'School / College'], ['Assignments', 'Assignments'], ['Personal Projects', 'Personal projects'], ['Ghar ke kaam', 'House chores'], ['Social', 'Social'], ['Neend', 'Sleep'], ['Other', 'Other']]).map(P),
+      types: [['Aane wala task', 'Upcoming task'], ['Adhoora task', 'Incomplete task'], ['Random soch', 'Random thought'], ['Rishte', 'Relationships'], pro ? ['Kaam', 'Work'] : ['Padhai', 'Academics'], ['Aage ki chinta', 'Future anxiety'], ['Pareshan karne wali soch', 'Distressing thought']].map(P),
+      goalTabs: (pro ? [['Career', 'Career'], ['Life balance', 'Life balance']] : [['Padhai / Career', 'Study / Career'], ['Life balance', 'Life balance']]).map(P),
+      bestLabel: P(pro ? ['DEEP WORK KA SABSE ACHHA TIME', 'YOUR BEST DEEP-WORK HOURS'] : ['PADHAI KA SABSE ACHHA TIME', 'YOUR BEST STUDY HOURS']),
+      longMode: P(pro ? ['Deep Work', 'Deep work'] : ['Student', 'Student'])
+    };
+  }
+
+  lessons(role, li) {
+    const P = (p) => p[li];
+    const pro = role === 'pro';
+    const raw = [
+      { title: ['Time is Allocation', 'Time is Allocation'], sub: ['Aapka time kahan ja raha hai', 'Where your hours actually go'], ex: ['Aaj ka time log bharo', 'Fill in today’s time log'], go: 'log',
+        intro: ['Duniya ke har insaan ke paas 24 ghante hi hote hain. Farq is baat se padta hai ki aap un 24 ghanton ko kaise use karte ho.', 'Everyone gets the same 24 hours. The difference is how you use them.'],
+        sections: [
+          [['Do sawaal poochho', 'Ask two questions'], [['Yeh task kitna urgent hai?', 'How urgent is this task?'], ['Yeh task kitna important hai?', 'How important is this task?']]],
+          [['Urgent–Important Matrix', 'Urgent–Important Matrix'], [
+            ['Urgent + Important: abhi karo.', 'Urgent + Important: do it right now.'],
+            ['Important, urgent nahi: schedule karo aur routine mein shamil karo.', 'Important, not urgent: schedule it and make it part of your routine.'],
+            ['Urgent, important nahi: dekho kitna time leta hai. Zyada time le toh shayad utna urgent nahi; bahut kam le toh khatam kar do, ya kisi aur ko do.', 'Urgent, not important: check how long it takes. If it takes long it may not be that urgent; if it’s quick, just finish it, or let someone else do it.'],
+            ['Na urgent, na important: inhe poori tarah mat hatao, yeh balanced life ka hissa hain. Bas dhyan rakho ki inpar kitna time ja raha hai.', 'Neither: don’t cut these out, they’re part of a balanced life. Just notice how much time they take.']]]
+        ],
+        end: ['Din ke har ghante ka record rakho taaki samajh sako tasks kitna time lete hain aur aapka time kahan jaata hai.', 'Keep a record of every hour so you can see how long tasks take and where your time goes.'] },
+      { title: ['Time is Energy', 'Time is Energy'], sub: ['4 tarah ki energy', 'The four kinds of energy'], ex: ['4 Energy check karo', 'Take the energy check'], go: 'energy',
+        intro: ['Jab hum kehte hain ki time nahi hai, toh aksar matlab hota hai ki energy nahi hai.', 'When we say we have no time, we often mean we have no energy.'],
+        sections: [
+          [['Physical Energy', 'Physical energy'], [['Aap kitni achhi neend lete ho?', 'How well do you sleep?'], ['Aap kitna achha khaate ho?', 'How well do you eat?'], ['Kya aap regular exercise karte ho?', 'Do you exercise regularly?']]],
+          [['Emotional Energy', 'Emotional energy'], [['Kya aap optimistic ho?', 'Are you optimistic?'], ['Kya aapko khud par vishwas hai?', 'Do you believe in yourself?'], ['Kya aap apne emotions control kar paate ho?', 'Can you control your emotions?']]],
+          [['Mental Energy', 'Mental energy'], [['Aapke emotions ka asar kaise dikhta hai?', 'How do your emotions show up?'], ['Aapka self-talk positive hai ya negative?', 'Is your self-talk positive or negative?'], ['Kya aap emotions regulate kar sakte ho?', 'Can you regulate your emotions?']]],
+          [['Spiritual Energy', 'Spiritual energy'], [['Kya aapki strong values hain?', 'Do you have strong values you stand by?'], ['Kya aap mein integrity hai?', 'Do you have integrity?'], ['Kya aap apne commitments nibhate ho?', 'Do you keep the commitments you make to yourself?']]]
+        ],
+        end: ['Yeh chaaron energies milkar aapko banati hain. Chaaron high hon toh aap sabse productive hote ho. Har task ke baad poochho: kya main productive tha, aur energy kaisi thi?', 'These four energies make you who you are. When all four are high you’re at your most productive. After each task, ask: was I productive, and how was my energy?'] },
+      { title: ['Setting Goals', 'Setting Goals'], sub: ['SMART goals banana', 'Writing SMART goals'], ex: ['Apna SMART goal likho', 'Write your SMART goal'], go: 'goals',
+        intro: [pro ? 'Aksar goals koi aur set karta hai, jaise office ya family. Apne liye realistic goals khud banao.' : 'Aksar students ke goals koi aur set karta hai, jaise school ya parents. Apne liye realistic goals khud banao.', pro ? 'Our goals are often set by someone else, like the office or family. Set realistic goals of your own.' : 'Students’ goals are often set by someone else, like school or parents. Set realistic goals of your own.'],
+        sections: [
+          [['SMART ka matlab', 'What SMART means'], [['S – Specific: woh details likho jo aap achieve karna chahte ho.', 'S – Specific: write down exactly what you want to achieve.'], ['M – Measurable: aisa criteria rakho jisse goal naap sako.', 'M – Measurable: set criteria to measure your goal.'], ['A – Achievable: kya aapke paas resources aur skills hain?', 'A – Achievable: do you have the resources and skills?'], ['R – Relevant: kya yeh aapki situation ke liye relevant hai?', 'R – Relevant: does it fit your situation?'], ['T – Time-bound: deadline kya hai?', 'T – Time-bound: what’s the deadline?']]],
+          [['Example', 'Example'], pro
+            ? [['Goal: 6 mahine mein team lead banna.', 'Goal: become a team lead in 6 months.'], ['Specific: har hafte 3 ghante leadership skills aur ek certification par.', 'Specific: 3 hours a week on leadership skills and one certification.'], ['Measurable: har mahine 1 project lead karna.', 'Measurable: lead one project every month.'], ['Achievable: subah 7–8 baje, office se pehle.', 'Achievable: 7–8 am, before work.'], ['Time-bound: agle appraisal tak.', 'Time-bound: by the next appraisal.']]
+            : [['Goal: college ke dauran ek internship dhoondhna.', 'Goal: find an internship during college.'], ['Specific: hafte mein 4 din, 1 ghanta: resume, cover letter, applications aur LinkedIn networking.', 'Specific: 1 hour, 4 days a week on resume, cover letters, applications and LinkedIn.'], ['Measurable: har hafte kam se kam 5 applications, aur 1 networking event ya 2 professionals se connect.', 'Measurable: at least 5 applications a week, plus 1 networking event or 2 new contacts.'], ['Achievable: weekends aur college ke baad, padhai ke time ko chhede bina.', 'Achievable: weekends and after college, without cutting study time.'], ['Relevant: internship resume ke liye zaroori hai.', 'Relevant: an internship matters for my resume.'], ['Time-bound: agle 3 mahine mein internship.', 'Time-bound: secure one within 3 months.']]]
+        ],
+        end: ['Goals ko chhote, achievable tasks mein todo aur aasani se poora karo.', 'Break your goals into small, achievable tasks and get them done.'] },
+      { title: ['Building Focus', 'Building Focus'], sub: ['Distractions hatao, focus badhao', 'Remove distractions, build focus'], ex: ['Pomodoro timer chalao', 'Start a Pomodoro'], go: 'focus',
+        intro: ['Focus aapki success ka ek important factor hai.', 'Focus is a key factor in your success.'],
+        sections: [
+          [['Distractions hatao', 'Remove distractions'], [['Distraction notebook: kaam ke dauran koi soch aaye toh likh lo aur kaam ke baad dekho. Dimaag free rahega aur pata chalega aap aksar kya sochte ho.', 'Distraction notebook: when a thought pops up mid-task, write it down and look at it later. Your mind stays free and you learn what you usually think about.'], ['Social media ki time limit lagao. Yeh apps aapko lambe time tak engage rakhne ke liye bane hain.', 'Set a social media time limit. These apps are built to keep you hooked.']]],
+          [['Pomodoro Technique', 'Pomodoro technique'], [['Classic: 25 minute kaam, 5 minute break. 4 round ke baad lamba break.', 'Classic: 25 minutes of work, a 5-minute break. Take a long break after 4 rounds.'], [pro ? 'Deep work: 50 minute kaam, 10 minute break, 2 round, phir 30 minute ka break.' : 'Student Pomodoro: 50 minute padhai, 10 minute break, 2 round, phir 30 minute ka break.', pro ? 'Deep work: 50 minutes of work, 10-minute break, 2 rounds, then a 30-minute break.' : 'Student Pomodoro: 50 minutes of study, 10-minute break, 2 rounds, then a 30-minute break.'], ['10 minute ke break mein kuch mat padho, kuch mat dekho.', 'During the 10-minute break, don’t read or watch anything.']]],
+          [['Mindfulness', 'Mindfulness'], [['Multitasking se bacho: har task ko 100% focus do, chahe khaana ho ya kaam.', 'Avoid multitasking: give each task 100% focus, whether it’s eating or work.'], ['To-do list banao taaki baaki tasks dimaag mein na ghoomein.', 'Make a to-do list so pending tasks don’t crowd your mind.']]]
+        ],
+        end: ['Focus badhane ki strategies aur mindful rehne ke tareeke roz practice karo.', 'Practise these focus strategies and mindful habits every day.'] },
+      { title: ['Tackling Mental Barriers', 'Tackling Mental Barriers'], sub: ['Taal-matol aur stress se nipatna', 'Beating procrastination and stress'], ex: ['Taal-matol check karo', 'Take the procrastination check'], go: 'quiz',
+        intro: ['Woh mental barriers samjho jo tasks mein struggle karwaate hain, aur unhe kaise paar karein.', 'Understand the mental barriers that make tasks a struggle, and how to get past them.'],
+        sections: [
+          [['Taal-matol ki 3 wajah', '3 reasons we procrastinate'], [['Task karna nahi chahte: external pressure banao, jaise dost ko accountability partner bana lo.', 'You don’t want to do it: create outside pressure, like making a friend your accountability partner.'], ['Result ka darr: confidence badhao aur SMART planning se control ka ehsaas banao.', 'Fear of the result: build confidence and use SMART planning to feel in control.'], ['Time ka andaaza nahi: deadline door ho toh pressure nahi lagta, aur hum time kam aankte hain. SMART planning se track par raho.', 'Misjudging time: a far-off deadline brings no pressure and we underestimate tasks. Use SMART planning to stay on track.']]],
+          [['Taal-matol se kaise niptein', 'Dealing with procrastination'], [['Eat the Frog: productive hours mein sabse mushkil task pehle.', 'Eat the Frog: do the hardest task first, in your productive hours.'], ['Reduce Decisions: daily routine fix karo.', 'Reduce decisions: fix a daily routine.'], ['The Nothing Rule: task nahi karna toh kuch bhi mat karo, bas desk par baitho.', 'The Nothing Rule: if you won’t do the task, do nothing at all — just sit at your desk.'], ['Rule of 3: din mein 3 se zyada bade tasks nahi.', 'Rule of 3: no more than 3 big tasks a day.'], ['Time Batching: milte-julte tasks ek saath.', 'Time batching: group similar tasks together.']]],
+          [['Stress Management', 'Stress management'], [['Physical activity: weekdays 15 minute, weekend 30 minute exercise.', 'Physical activity: 15 minutes on weekdays, 30 on weekends.'], ['Social connections: dost aur family se emotional support.', 'Social connections: lean on friends and family.'], ['Positive environment: content aur sangat soch-samajhkar chuno.', 'Positive environment: choose your content and company with care.']]]
+        ],
+        end: ['Stress aur taal-matol ke triggers samjho; yeh tareeke unhe tackle karke productivity badhate hain.', 'Know your stress and procrastination triggers; these methods help you tackle them and get more done.'] }
+    ];
+    return raw.map((m) => ({
+      title: P(m.title), sub: P(m.sub), ex: P(m.ex), go: m.go, intro: P(m.intro), end: P(m.end),
+      sections: m.sections.map((sec) => ({ title: P(sec[0]), items: sec[1].map((it) => ({ text: P(it) })) }))
+    }));
+  }
+
+  renderVals() {
+    const s = this.state;
+    const li = this.li(), role = this.role(), pro = role === 'pro';
+    const P = (p) => p[li];
+    const D = this.dict(), tx = {};
+    Object.keys(D).forEach((k) => { tx[k] = D[k][li]; });
+    const C = this.content(role, li);
+    const screen = s.screen || this.props.start || 'login';
+    const go = (x) => () => this.setState({ screen: x });
+    const pct = (n, d) => (d ? Math.round((n * 100) / d) : 0) + '%';
+    const email = s.email || 'riya@example.com';
+    const rawName = email.split('@')[0].split(/[._\-0-9]/)[0] || 'Dost';
+    const userName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+
+    const quadrant = (u, i) => {
+      if (u && i) return { name: P(['Abhi karo', 'Do it now']), bg: '#B8430F', fg: '#FFFFFF' };
+      if (i) return { name: P(['Schedule karo', 'Schedule it']), bg: '#1D4E89', fg: '#FFFFFF' };
+      if (u) return { name: P(['Delegate karo', 'Delegate']), bg: '#FFD54A', fg: '#1B1A17' };
+      return { name: P(['Limit karo', 'Limit it']), bg: '#E4DFD3', fg: '#1B1A17' };
+    };
+
+    const roleIcons = { student: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5', pro: 'M3 8h18v12H3zM8 8V5h8v3M3 13h18' };
+    const roleInfo = [['student', ['Student', 'Student'], ['School, college ya exam ki tayari', 'School, college or exam prep']], ['pro', ['Professional', 'Professional'], ['Job, business ya freelancing', 'Job, business or freelance']]];
+    const resetData = { tasks: null, log: null, goals: null, thoughts: null, plan: null, ideal: null, mode: null, left: null, phase: 'work', round: 1, running: false };
+    const setLang = (l) => () => this.setState({ lang: l });
+
+    const tasksData = s.tasks || C.tasks;
+    const tasks = tasksData.map((t, idx) => {
+      const q = quadrant(t.u, t.i);
+      const frog = !t.done && t.u && t.i && tasksData.findIndex((x) => !x.done && x.u && x.i) === idx;
+      return {
+        name: t.name, done: t.done, mark: t.done ? '✓' : '', checkBg: t.done ? '#1F6B2E' : '#FFFFFF',
+        strike: t.done ? 'line-through' : 'none', qName: q.name, qBg: q.bg, qFg: q.fg, frog: frog,
+        toggle: () => this.setState({ tasks: tasksData.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)) }),
+        remove: () => this.setState({ tasks: tasksData.filter((x) => x.id !== t.id) })
+      };
+    });
+
+    const log = s.log || C.log;
+    const filled = Object.keys(log).map(Number).filter((h) => log[h][1] && log[h][2]);
+    const good = filled.filter((h) => log[h][3] === 'High' && log[h][4] === 'Productive').sort((a, b) => a - b);
+    let best = null;
+    good.forEach((h) => { let end = h + 1; while (good.indexOf(end) >= 0) end++; if (!best || end - h > best[1] - best[0]) best = [h, end]; });
+    const bestHours = best ? this.hourName(best[0]) + ' – ' + this.hourName(best[1]) : P(['Pehle log bharo', 'Fill your log first']);
+    const setLog = (h, idx, val) => { const row = (log[h] || ['', '', '', '', '']).slice(); row[idx] = val; this.setState({ log: { ...log, [h]: row } }); };
+    const slots = [];
+    for (let n = 4; n < 28; n++) {
+      const h = n % 24, r = log[h] || ['', '', '', '', ''], rated = r[1] && r[2];
+      const q = rated ? quadrant(r[1] === 'Y', r[2] === 'Y') : { name: P(['+ Bharo', '+ Add']), bg: '#F1EEE6', fg: '#1B1A17' };
+      const open = s.openHour === h;
+      const group = (title, idx, opts) => ({ title: title, options: opts.map((o) => ({ label: o[0], ...this.chip(r[idx] === o[1]), pick: () => setLog(h, idx, o[1]) })) });
+      const yes = P(['Haan', 'Yes']), no = P(['Nahi', 'No']);
+      slots.push({
+        time: this.hourName(h), task: r[0], label: r[0] || P(['Khaali', 'Empty']), isOpen: open, border: open ? '#1B1A17' : '#E5E0D5',
+        qName: q.name, qBg: q.bg, qFg: q.fg,
+        open: () => this.setState({ openHour: open ? null : h }),
+        type: (e) => setLog(h, 0, e.target.value),
+        groups: [
+          group('Urgent?', 1, [[yes, 'Y'], [no, 'N']]),
+          group('Important?', 2, [[yes, 'Y'], [no, 'N']]),
+          group('Energy', 3, [['High', 'High'], ['Medium', 'Medium'], ['Low', 'Low']]),
+          group('Productivity', 4, [['Productive', 'Productive'], ['Neutral', 'Neutral'], [no, 'Not Productive']])
+        ]
+      });
+    }
+    const count = (u, i) => filled.filter((h) => log[h][1] === u && log[h][2] === i).length;
+    const matrix = [['N', 'Y', ['Important, urgent nahi', 'Important, not urgent']], ['Y', 'Y', ['Urgent + Important', 'Urgent + Important']], ['N', 'N', ['Dono nahi', 'Neither']], ['Y', 'N', ['Urgent, important nahi', 'Urgent, not important']]].map((m) => {
+      const q = quadrant(m[0] === 'Y', m[1] === 'Y'), c = count(m[0], m[1]);
+      return { axis: P(m[2]), action: q.name, bg: q.bg, fg: q.fg, pct: pct(c, filled.length), hours: c + P([' ghante', ' hours']) };
+    });
+    const bars = (idx, items) => {
+      const total = filled.filter((h) => log[h][idx]).length;
+      return items.map((it) => { const p = pct(filled.filter((h) => log[h][idx] === it[0]).length, total); return { label: it[1], pct: p, width: p, color: it[2] }; });
+    };
+    const waste = count('N', 'N');
+    const insight = waste >= 2
+      ? P([waste + ' ghante na urgent the na important. Inhe band mat karo, bas time limit lagao.', waste + ' hours were neither urgent nor important. Don’t cut them out, just put a limit on them.'])
+      : P(['Achha allocation hai. Important kaam ko pehle se schedule karte raho.', 'Good allocation. Keep scheduling important work in advance.']);
+
+    const mode = this.curMode(), cfg = this.config(mode), left = this.curLeft();
+    const total = cfg[s.phase] * 60;
+    const pickMode = (m) => () => this.setState({ mode: m, phase: 'work', round: 1, left: this.config(m).work * 60, running: false });
+
+    const goalsData = s.goals || C.goals;
+    const gt = s.goalTab, goal = goalsData[gt];
+    const setGoal = (change) => this.setState({ goals: goalsData.map((g, i) => (i === gt ? { ...g, ...change } : g)) });
+    const smartInfo = [['S', 'Specific', ['Kya haasil karna hai? Details likho.', 'What exactly do you want to achieve?']], ['M', 'Measurable', ['Kaise pata chalega ki goal poora hua?', 'How will you know you’ve reached it?']], ['A', 'Achievable', ['Kya time aur resources hain?', 'Do you have the time and resources?']], ['R', 'Relevant', ['Yeh abhi aapke liye kyun zaroori hai?', 'Why does this matter to you right now?']], ['T', 'Time-bound', ['Deadline kya hai?', 'What’s the deadline?']]];
+    const score = goal.f.filter((v) => v.trim()).length;
+
+    const times = [['12–6 am', 6], ['6–8 am', 2], ['8 am–2 pm', 6], ['2–4 pm', 2], ['4–6 pm', 2], ['6–8 pm', 2], ['8–10 pm', 2], ['10 pm–12', 2]];
+    const plan = s.plan || C.plan, ideal = s.ideal || C.ideal, cats = C.cats;
+    const hrs = cats.map(() => 0);
+    plan.forEach((d) => d.forEach((c, i) => { hrs[c] += times[i][1]; }));
+
+    const thoughtsData = s.thoughts || C.thoughts;
+    const actions = [['Schedule karo', 'Schedule it'], ['Reminder lagao', 'Set a reminder'], ['SMART goal banao', 'Make a SMART goal'], ['Kisi se baat karo', 'Talk to someone'], ['Kuch nahi', 'Nothing needed']].map(P);
+    const patch = (i, change) => this.setState({ thoughts: thoughtsData.map((x, j) => (j === i ? { ...x, ...change } : x)) });
+
+    const qs = [
+      [['Kya yeh task sirf isliye kar rahe ho kyunki kisi ne ise important bataya?', 'Am I doing this only because someone said it’s important?'], ['Motivation kam ho sakti hai. Accountability partner banao, fixed schedule aur routine rakho.', 'You may lack motivation. Get an accountability partner and set a fixed schedule and routine.'], ['Achha hai, wajah aapki apni hai. Pehla chhota step aaj hi lo.', 'Good, the reason is your own. Take the first small step today.']],
+      [['Kya yeh task aapke liye important hai?', 'Is this task important to me?'], ['Perfectionism ya result ka darr ho sakta hai. SMART goal banao aur task ko chhote hisson mein todo.', 'It may be perfectionism or fear of the outcome. Set a SMART goal and break the task down.'], ['Motivation kam hai. External pressure banao, jaise accountability partner.', 'Motivation is low. Create outside pressure, like an accountability partner.']],
+      [['Agar yeh poora na hua toh kya doosre disappoint honge?', 'Will others be disappointed if I don’t finish it?'], ['Result ka darr ho sakta hai. SMART goal se control banao aur kareebi logon se baat karo.', 'You may fear the outcome. Use SMART goals to feel in control and talk to people close to you.'], ['Yeh pressure kam hai. Apni deadline khud set karo.', 'Less pressure here. Set your own deadline.']],
+      [['Kya aapke paas zaroorat se zyada time hai?', 'Do I have more time than I need?'], ['Aap time kam aank rahe ho. Realistic schedule banao, task todo aur har sub-task ki timeline rakho.', 'You’re likely underestimating it. Make a realistic schedule, break the task down and give each part a timeline.'], ['Time kam hai: Eat the Frog aur Pomodoro se abhi shuru karo.', 'Time is short: start now with Eat the Frog and a Pomodoro.']],
+      [['Kya yeh task mushkil hoga?', 'Will this task be difficult?'], ['Ise chhote hisson mein todo, schedule banao aur zaroorat ho toh madad maango.', 'Break it into smaller parts, schedule it, and ask for help if you need it.'], ['Time batching se aise aasaan tasks ek saath nipta do.', 'Batch easy tasks like this together.']]
+    ];
+
+    const energyData = [
+      [['Physical Energy', 'Physical energy'], [['Kya aap achhi neend lete ho?', 'Do you sleep well?'], ['Kya aap achha khaate ho?', 'Do you eat well?'], ['Kya aap regular exercise karte ho?', 'Do you exercise regularly?']]],
+      [['Emotional Energy', 'Emotional energy'], [['Kya aap optimistic ho?', 'Are you optimistic?'], ['Kya aapko khud par vishwas hai?', 'Do you believe in yourself?'], ['Kya aap emotions control kar paate ho?', 'Can you control your emotions?']]],
+      [['Mental Energy', 'Mental energy'], [['Kya aap samajhte ho emotions ka asar kaise dikhta hai?', 'Do you notice how your emotions show up?'], ['Kya aapka self-talk positive hai?', 'Is your self-talk positive?'], ['Kya aap emotions regulate kar sakte ho?', 'Can you regulate your emotions?']]],
+      [['Spiritual Energy', 'Spiritual energy'], [['Kya aapki strong values hain?', 'Do you have strong values?'], ['Kya aap mein integrity hai?', 'Do you have integrity?'], ['Kya aap apne commitments nibhate ho?', 'Do you keep your commitments?']]]
+    ];
+
+    const techData = [
+      [['Eat the Frog', 'Eat the Frog'], 0, ['Productive hours mein sabse pehle woh task karo jise aap avoid kar rahe ho.', 'In your productive hours, first do the task you’ve been avoiding.']],
+      [['Rule of 3', 'Rule of 3'], 0, ['Din mein 3 se zyada bade tasks schedule mat karo. 2 kam lagte hain, 4 overwhelm karte hain.', 'Schedule no more than 3 big tasks a day. Two feels too few, four is overwhelming.']],
+      [['The Nothing Rule', 'The Nothing Rule'], 0, ['Scheduled task nahi karna? Toh kuch bhi mat karo. Na padho, na so, bas desk par baitho.', 'Not doing the scheduled task? Then do nothing: no reading, no napping, just sit at your desk.']],
+      [['Reduce Decisions', 'Reduce decisions'], 0, ['Daily routine fix karo taaki chhote-chhote decisions ka load kam ho.', 'Fix a daily routine so small decisions stop draining you.']],
+      [['Time Batching', 'Time batching'], 0, ['Milte-julte tasks ek hi time slot mein karo, jaise subah ke saare kaam ek saath.', 'Do similar tasks in one slot, like all your morning routine at once.']],
+      [['Mindfulness', 'Mindfulness'], 1, ['Multitasking se bacho. Har task ko 100% dhyan do aur to-do list banao.', 'Avoid multitasking. Give each task full attention and keep a to-do list.']],
+      [['Physical Activity', 'Physical activity'], 2, ['Weekdays par kam se kam 15 minute, weekend par 30 minute exercise.', 'At least 15 minutes of exercise on weekdays, 30 on weekends.']],
+      [['Social Connections', 'Social connections'], 2, ['Dost aur family ke saath waqt bitao. Emotional support anxiety kam karta hai.', 'Spend time with friends and family. Emotional support eases anxiety.']],
+      [['Positive Environment', 'Positive environment'], 2, ['Jo content dekhte ho aur jinke saath rehte ho, uske prati conscious raho.', 'Be mindful of the content you consume and the people around you.']]
+    ];
+    const groups = [['Taal-matol', 'Procrastination'], ['Focus', 'Focus'], ['Stress', 'Stress']].map(P);
+
+    const lessonList = this.lessons(role, li);
+    const readCount = Object.keys(s.read).filter((k) => s.read[k]).length;
+    const nextIdx = lessonList.findIndex((m, i) => !s.read[i]);
+    const openLesson = (i) => () => this.setState({ screen: 'lesson', lessonIdx: i });
+    const L = lessonList[s.lessonIdx], lr = !!s.read[s.lessonIdx];
+
+    const heads = {
+      home: [P(['Namaste, ', 'Hello, ']) + userName, P(['Aaj ka plan', 'Today’s plan'])],
+      learn: [P(['5 modules', '5 modules']), P(['Seekho', 'Learn'])],
+      lesson: ['Module ' + (s.lessonIdx + 1), L.title],
+      log: ['Module 1 + 2', P(['Time Log', 'Time log'])],
+      report: ['Auto report', P(['Aapka din', 'Your day'])],
+      focus: ['Module 4', 'Focus'],
+      goals: ['Module 3', 'SMART Goals'],
+      tools: [P(['Saari exercises', 'All exercises']), 'Toolbox'],
+      week: ['Planner', P(['Weekly Schedule', 'Weekly schedule'])],
+      distract: ['Module 4', 'Distractions'],
+      quiz: ['Module 5', P(['Taal-matol check', 'Procrastination check'])],
+      energy: ['Module 2', P(['4 Energies', 'Four energies'])],
+      tech: ['Module 4 + 5', P(['Techniques', 'Techniques'])],
+      profile: ['Account', 'Profile'],
+      login: ['', '']
+    };
+    const backTo = { goals: 'tools', week: 'tools', distract: 'tools', quiz: 'tools', energy: 'tools', tech: 'tools', lesson: 'learn', profile: 'home' };
+
+    const navItems = [
+      ['home', P(['Aaj', 'Today']), 'M3 11l9-8 9 8M5 10v10h14V10', ['home', 'profile']],
+      ['learn', P(['Seekho', 'Learn']), 'M4 5h6a2 2 0 012 2v13a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v13a2 2 0 012-2h6z', ['learn', 'lesson']],
+      ['log', 'Log', 'M4 6h16M4 12h16M4 18h10', ['log', 'report']],
+      ['focus', 'Focus', 'M12 21a8 8 0 100-16 8 8 0 000 16zM12 9v4l3 2M9 2h6', ['focus']],
+      ['tools', 'Tools', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', ['tools', 'goals', 'week', 'distract', 'quiz', 'energy', 'tech']]
+    ];
+
+    const out = {
+      tx: tx,
+      notLogin: screen !== 'login',
+      kicker: heads[screen][0], heading: heads[screen][1],
+      showBack: !!backTo[screen], back: go(backTo[screen] || 'home'),
+      showAvatar: !backTo[screen], goProfile: go('profile'),
+      initial: userName.charAt(0), userName: userName, email: email,
+      roleName: P(roleInfo[pro ? 1 : 0][1]),
+
+      langs: [['hi', 'Hinglish'], ['en', 'English']].map((l) => {
+        const on = (l[0] === 'en') === (li === 1);
+        return { label: l[1], ...this.chip(on), seg: on ? '#FFFFFF' : 'transparent', pick: setLang(l[0]) };
+      }),
+      loginEmail: s.loginEmail, loginErr: s.loginErr, emailBorder: s.loginErr ? '#A3330A' : '#1B1A17',
+      typeEmail: (e) => this.setState({ loginEmail: e.target.value, loginErr: false }),
+      roleCards: roleInfo.map((r) => {
+        const on = s.loginRole === r[0];
+        return { title: P(r[1]), sub: P(r[2]), icon: roleIcons[r[0]], on: on, border: on ? '#1B1A17' : '#DDD8CC', bg: on ? '#FFD54A' : '#FFFFFF', pick: () => this.setState({ loginRole: r[0] }) };
+      }),
+      doLogin: () => {
+        const v = s.loginEmail.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { this.setState({ loginErr: true }); return; }
+        this.setState({ ...resetData, email: v, role: s.loginRole, lang: s.lang || this.props.lang || 'hi', screen: 'home', loginErr: false });
+      },
+      roleChips: roleInfo.map((r) => ({ title: P(r[1]), ...this.chip(role === r[0]), pick: () => { if (role !== r[0]) this.setState({ ...resetData, role: r[0] }); } })),
+      logout: () => this.setState({ ...resetData, screen: 'login', email: null, loginEmail: '', loginRole: role }),
+
+      goFocus: go('focus'), goDistract: go('distract'),
+      bestLabel: C.bestLabel, bestHours: bestHours,
+      tasks: tasks, doneLabel: tasksData.filter((t) => t.done).length + ' / ' + tasksData.length + P([' poore', ' done']),
+      canAdd: tasksData.length < 3, isFull: tasksData.length >= 3,
+      newTask: s.newTask, typeTask: (e) => this.setState({ newTask: e.target.value }),
+      newFlags: [
+        { label: 'Urgent', ...this.chip(s.newU), pick: () => this.setState({ newU: !s.newU }) },
+        { label: 'Important', ...this.chip(s.newI), pick: () => this.setState({ newI: !s.newI }) }
+      ],
+      newAdvice: quadrant(s.newU, s.newI).name,
+      addTask: () => {
+        if (!s.newTask.trim() || tasksData.length >= 3) return;
+        this.setState({ tasks: tasksData.concat([{ id: s.nextId, name: s.newTask.trim(), u: s.newU, i: s.newI, done: false }]), nextId: s.nextId + 1, newTask: '' });
+      },
+      nextLesson: nextIdx >= 0
+        ? { kicker: P(['Aage padho · Module ', 'Continue · Module ']) + (nextIdx + 1), title: lessonList[nextIdx].title, open: openLesson(nextIdx) }
+        : { kicker: P(['Course poora!', 'Course complete!']), title: P(['Saare modules dobara dekho', 'Review all modules']), open: go('learn') },
+      learnCount: readCount + ' / 5', learnPct: pct(readCount, 5),
+      shortcuts: [
+        { title: 'SMART Goals', sub: P(['Apna goal likho', 'Write your goal']), go: go('goals') },
+        { title: P(['Taal-matol?', 'Procrastinating?']), sub: P(['5 sawaal, turant salah', '5 questions, instant tips']), go: go('quiz') },
+        { title: P(['Energy check', 'Energy check']), sub: P(['4 tarah ki energy', 'Four kinds of energy']), go: go('energy') },
+        { title: P(['Hafte ka plan', 'Weekly plan']), sub: P(['Asli vs ideal', 'Actual vs ideal']), go: go('week') }
+      ],
+
+      modules: lessonList.map((m, i) => {
+        const r = !!s.read[i];
+        return { num: 'M' + (i + 1), title: m.title, sub: m.sub, badge: r ? '#DDEFD9' : '#FFD54A', status: r ? P(['Padh liya', 'Done']) : P(['Naya', 'New']), chipBg: r ? '#1F6B2E' : '#ECE8DE', chipFg: r ? '#FFFFFF' : '#1B1A17', open: openLesson(i) };
+      }),
+      lesson: {
+        intro: L.intro, sections: L.sections, conclusion: L.end, exLabel: L.ex, goExercise: go(L.go),
+        isRead: lr, readLabel: lr ? P(['✓ Padh liya', '✓ Marked as read']) : P(['Padh liya, mark karo', 'Mark as read']),
+        readBg: lr ? '#1F6B2E' : '#FFFFFF', readFg: lr ? '#FFFFFF' : '#1B1A17',
+        toggleRead: () => this.setState({ read: { ...s.read, [s.lessonIdx]: !lr } })
+      },
+
+      isLogTab: screen === 'log' || screen === 'report',
+      logSwitch: [['log', P(['Ghante bharo', 'Log hours'])], ['report', P(['Report dekho', 'See report'])]].map((x) => ({ label: x[1], on: screen === x[0], bg: screen === x[0] ? '#FFFFFF' : 'transparent', pick: go(x[0]) })),
+      slots: slots, filledLabel: filled.length + ' / 24' + P([' poore.', ' done.']),
+      matrix: matrix, insight: insight,
+      charts: [
+        { title: 'Energy', rows: bars(3, [['High', 'High', '#1F6B2E'], ['Medium', 'Medium', '#1D4E89'], ['Low', 'Low', '#B8430F']]) },
+        { title: 'Productivity', rows: bars(4, [['Productive', 'Productive', '#1F6B2E'], ['Neutral', 'Neutral', '#1D4E89'], ['Not Productive', P(['Productive nahi', 'Not productive']), '#B8430F']]) }
+      ],
+
+      modes: [['classic', 'Classic', P(['25 + 5, 4 round', '25 + 5, 4 rounds'])], ['student', C.longMode, P(['50 + 10, 2 round', '50 + 10, 2 rounds'])]].map((m) => ({ name: m[1], detail: m[2], ...this.chip(mode === m[0]), pick: pickMode(m[0]) })),
+      phaseLabel: s.phase === 'work' ? 'FOCUS TIME' : s.phase === 'brk' ? P(['CHHOTA BREAK', 'SHORT BREAK']) : P(['LAMBA BREAK', 'LONG BREAK']),
+      clock: String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0'),
+      progress: pct(total - left, total), roundLabel: 'Round ' + s.round + ' / ' + cfg.rounds,
+      startLabel: s.running ? 'Pause' : 'Start',
+      startStop: () => this.setState({ running: !s.running, left: left }), skip: () => this.nextPhase(),
+      reset: pickMode(mode), fast: s.fast, toggleFast: () => this.setState({ fast: !s.fast }),
+      fastLabel: s.fast ? P(['Demo speed ON (1 sec = 1 min)', 'Demo speed ON (1 sec = 1 min)']) : P(['Demo speed on karo', 'Turn on demo speed']),
+      thought: s.thought, typeThought: (e) => this.setState({ thought: e.target.value }),
+      quickSave: () => { if (!s.thought.trim()) return; this.setState({ thoughts: [{ text: s.thought.trim(), t: 2, a: 4 }].concat(thoughtsData), thought: '' }); },
+      thoughtCount: thoughtsData.length + P([' sochein saved — dekho', ' thoughts saved — view']),
+
+      goalTabs: C.goalTabs.map((l, i) => ({ label: l, ...this.chip(gt === i), pick: () => this.setState({ goalTab: i }) })),
+      goalMain: goal.main, typeGoal: (e) => setGoal({ main: e.target.value }),
+      smart: smartInfo.map((x, i) => ({ letter: x[0], name: x[1], hint: P(x[2]), value: goal.f[i], badge: goal.f[i].trim() ? '#FFD54A' : '#ECE8DE', type: (e) => setGoal({ f: goal.f.map((v, j) => (j === i ? e.target.value : v)) }) })),
+      goalScore: score + ' / 5', goalWidth: pct(score, 5),
+
+      toolList: [
+        ['M1', P(['Time Log + Matrix', 'Time log + matrix']), P(['Har ghante ka record, auto Urgent–Important report', 'Log every hour, get an automatic urgent–important report']), 'log'],
+        ['M2', P(['4 Energy Check', 'Four-energy check']), P(['Physical, emotional, mental, spiritual', 'Physical, emotional, mental, spiritual']), 'energy'],
+        ['M3', 'SMART Goals', pro ? P(['Career aur life balance goals', 'Career and life-balance goals']) : P(['Padhai aur life balance goals', 'Study and life-balance goals']), 'goals'],
+        ['M4', 'Pomodoro Focus', pro ? P(['Classic aur deep work timer', 'Classic and deep-work timer']) : P(['Classic aur student timer', 'Classic and student timer']), 'focus'],
+        ['M4', P(['Distraction Tracker', 'Distraction tracker']), P(['Kya dhyan bhatkata hai aur kya karein', 'What pulls your focus and what to do']), 'distract'],
+        ['M5', P(['Taal-matol Check', 'Procrastination check']), P(['Taal-matol ki asli wajah', 'Find the real reason you put things off']), 'quiz'],
+        ['M5', P(['Techniques + Stress', 'Techniques + stress']), P(['Eat the Frog, Rule of 3 aur baaki', 'Eat the Frog, Rule of 3 and more']), 'tech'],
+        ['+', P(['Weekly Schedule', 'Weekly schedule']), P(['Category wise asli vs ideal time', 'Actual vs ideal time by category']), 'week']
+      ].map((t) => ({ module: t[0], title: t[1], sub: t[2], go: go(t[3]) })),
+
+      days: (li ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['Som', 'Mang', 'Budh', 'Guru', 'Shuk', 'Shani', 'Ravi']).map((d, i) => ({ label: d, ...this.chip(s.day === i), pick: () => this.setState({ day: i }) })),
+      blocks: plan[s.day].map((c, i) => ({
+        time: times[i][0], hours: times[i][1] + 'h', category: cats[c],
+        cycle: () => this.setState({ plan: plan.map((d, di) => (di === s.day ? d.map((v, j) => (j === i ? (v + 1) % cats.length : v)) : d)) })
+      })),
+      dist: cats.map((name, i) => {
+        const set = (delta) => () => this.setState({ ideal: ideal.map((v, j) => (j === i ? Math.max(0, Math.min(100, v + delta)) : v)) });
+        return { name: name, actual: pct(hrs[i], 168), ideal: ideal[i] + '%', less: set(-5), more: set(5) };
+      }),
+      idealTotal: ideal.reduce((a, b) => a + b, 0) + '%',
+
+      freq: C.types.map((t, i) => ({ label: t, pct: pct(thoughtsData.filter((x) => x.t === i).length, thoughtsData.length) })),
+      thoughts: thoughtsData.map((x, i) => ({
+        text: x.text, type: C.types[x.t], action: actions[x.a],
+        cycleType: () => patch(i, { t: (x.t + 1) % C.types.length }),
+        cycleAction: () => patch(i, { a: (x.a + 1) % actions.length })
+      })),
+
+      quiz: qs.map((q, i) => ({
+        question: P(q[0]), answered: !!s.quiz[i], feedback: s.quiz[i] === 'Y' ? P(q[1]) : P(q[2]),
+        options: [[P(['Haan', 'Yes']), 'Y'], [P(['Nahi', 'No']), 'N']].map((o) => ({ label: o[0], ...this.chip(s.quiz[i] === o[1]), pick: () => this.setState({ quiz: { ...s.quiz, [i]: o[1] } }) }))
+      })),
+      energies: energyData.map((e, a) => ({
+        name: P(e[0]),
+        score: e[1].filter((x, b) => s.energy[a + '-' + b]).length + ' / 3',
+        items: e[1].map((text, b) => {
+          const k = a + '-' + b, on = !!s.energy[k];
+          return { text: P(text), on: on, mark: on ? '✓' : '○', bg: on ? '#DDEFD9' : '#FFFFFF', toggle: () => this.setState({ energy: { ...s.energy, [k]: !on } }) };
+        })
+      })),
+      techniques: techData.map((t, i) => {
+        const open = s.openTech === i, done = !!s.practiced[i];
+        return {
+          name: P(t[0]), group: groups[t[1]], how: P(t[2]), isOpen: open, sign: open ? '−' : '+', done: done,
+          doneLabel: done ? P(['✓ Aaj practice ho gayi', '✓ Practised today']) : P(['Aaj practice ki', 'I practised this today']),
+          bg: done ? '#1F6B2E' : '#FFFFFF', fg: done ? '#FFFFFF' : '#1B1A17',
+          open: () => this.setState({ openTech: open ? null : i }),
+          practice: () => this.setState({ practiced: { ...s.practiced, [i]: !done } })
+        };
+      }),
+      socialLabel: s.social + P([' minute roz', ' minutes a day']),
+      socialLess: () => this.setState({ social: Math.max(15, s.social - 15) }),
+      socialMore: () => this.setState({ social: Math.min(240, s.social + 15) }),
+
+      nav: navItems.map((n) => {
+        const on = n[3].indexOf(screen) >= 0;
+        return { label: n[1], icon: n[2], go: go(n[0]), current: on ? 'page' : 'false', bg: on ? '#FFD54A' : 'transparent' };
+      })
+    };
+    ['login', 'home', 'learn', 'lesson', 'log', 'report', 'focus', 'goals', 'tools', 'week', 'distract', 'quiz', 'energy', 'tech', 'profile'].forEach((n) => {
+      out['is' + n.charAt(0).toUpperCase() + n.slice(1)] = screen === n;
+    });
+    return out;
+  }
+}
+</script>
+</body>
+</html>

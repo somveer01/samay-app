@@ -1,0 +1,40 @@
+:root {
+  --ground: #fbf9f4;
+  --ink: #1b1a17;
+  --muted: #5f5b53;
+  --line: #e5e0d5;
+  --line-strong: #c9c3b5;
+  --track: #ece8de;
+  --card: #ffffff;
+  --yellow: #ffd54a;
+  --yellow-soft: #fff1c2;
+  --orange: #b8430f;
+  --orange-ink: #8f3209;
+  --danger: #a3330a;
+  --blue: #1d4e89;
+  --blue-soft: #e4edf8;
+  --green: #1f6b2e;
+  --green-soft: #ddefd9;
+  --sand: #e4dfd3;
+  --radius: 16px;
+  --font: 'Inter', system-ui, sans-serif;
+  --display: 'Space Grotesk', 'Inter', sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.2; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
