@@ -4,6 +4,7 @@ import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
 import type { Mailer } from './mail/mailer.ts';
 import { authRoutes } from './routes/auth.ts';
+import { logRoutes, reportRoutes } from './routes/logs.ts';
 import { meRoutes } from './routes/me.ts';
 import { taskRoutes } from './routes/tasks.ts';
 
@@ -25,7 +26,9 @@ export function createApp(deps: Deps) {
   // Everything below needs a logged-in user.
   const protectedRoutes: [string, Hono<AppEnv>][] = [
     ['/me', meRoutes()],
-    ['/tasks', taskRoutes()]
+    ['/tasks', taskRoutes()],
+    ['/logs', logRoutes()],
+    ['/report', reportRoutes()]
   ];
   const auth = requireUser(db);
   for (const [path, routes] of protectedRoutes) {

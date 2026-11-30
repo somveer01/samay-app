@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 import { AppShell, type Tab } from './components/AppShell.tsx';
-import { useRoute, type Route } from './router.ts';
+import { today } from './api.ts';
+import { go, useRoute, type Route } from './router.ts';
 import { Home } from './screens/Home.tsx';
+import { Log } from './screens/Log.tsx';
 import { Login } from './screens/Login.tsx';
+import { Report } from './screens/Report.tsx';
 import { Onboarding } from './screens/Onboarding.tsx';
 import { Profile } from './screens/Profile.tsx';
 import { SessionProvider, useSession } from './session.tsx';
@@ -18,7 +21,12 @@ interface Screen {
 function useScreen(route: Route): Screen {
   const { t, p, user } = useSession();
   const name = user?.name || '';
+  const date = route.param && /^\d{4}-\d{2}-\d{2}$/.test(route.param) && route.param <= today() ? route.param : today();
   switch (route.name) {
+    case 'log':
+      return { kicker: 'Module 1 + 2', title: p(['Time Log', 'Time log']), tab: 'log', body: <Log date={date} onDate={(d) => go(`log/${d}`)} /> };
+    case 'report':
+      return { kicker: 'Auto report', title: p(['Aapka din', 'Your day']), tab: 'log', body: <Report date={date} onDate={(d) => go(`report/${d}`)} /> };
     case 'profile':
       return { kicker: t('account'), title: t('profile'), tab: 'home', back: 'home', body: <Profile /> };
     default:

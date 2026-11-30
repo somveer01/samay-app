@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError, today } from '../api.ts';
+import { BestHoursCard } from '../components/BestHoursCard.tsx';
 import { quadrant } from '../content/quadrant.ts';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
@@ -61,6 +62,7 @@ export function Home() {
 
   return (
     <div className="stack">
+      <BestHoursCard />
       <section className="stack-sm" aria-labelledby="rule3">
         <div className="spread">
           <h2 id="rule3" className="h2">Rule of 3</h2>
