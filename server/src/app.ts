@@ -5,6 +5,7 @@ import type { Db } from './db/index.ts';
 import type { Mailer } from './mail/mailer.ts';
 import { authRoutes } from './routes/auth.ts';
 import { meRoutes } from './routes/me.ts';
+import { taskRoutes } from './routes/tasks.ts';
 
 export interface Deps {
   config: Config;
@@ -22,9 +23,16 @@ export function createApp(deps: Deps) {
   api.route('/auth', authRoutes(deps));
 
   // Everything below needs a logged-in user.
-  api.use('/me/*', requireUser(db));
-  api.use('/me', requireUser(db));
-  api.route('/me', meRoutes());
+  const protectedRoutes: [string, Hono<AppEnv>][] = [
+    ['/me', meRoutes()],
+    ['/tasks', taskRoutes()]
+  ];
+  const auth = requireUser(db);
+  for (const [path, routes] of protectedRoutes) {
+    api.use(path, auth);
+    api.use(`${path}/*`, auth);
+    api.route(path, routes);
+  }
 
   api.notFound((c) => c.json({ error: 'not_found' }, 404));
   api.onError((err, c) => {

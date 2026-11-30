@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppShell, type Tab } from './components/AppShell.tsx';
 import { useRoute, type Route } from './router.ts';
+import { Home } from './screens/Home.tsx';
 import { Login } from './screens/Login.tsx';
 import { Onboarding } from './screens/Onboarding.tsx';
 import { Profile } from './screens/Profile.tsx';
@@ -25,7 +26,7 @@ function useScreen(route: Route): Screen {
         kicker: name ? p(['Namaste, ', 'Hello, ']) + name : 'Samay',
         title: p(['Aaj ka plan', 'Today’s plan']),
         tab: 'home',
-        body: <div className="muted">{t('loading')}</div>
+        body: <Home />
       };
   }
 }
