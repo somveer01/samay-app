@@ -72,6 +72,7 @@ textarea.input { padding: 10px 12px; min-height: 64px; resize: vertical; font-si
 .progress > span { display: block; height: 100%; background: var(--green); }
 
 .list-btn { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; min-height: 72px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--card); padding: 12px; color: var(--ink); text-decoration: none; }
+.list-btn.card-blue { background: var(--blue); border-color: var(--blue); color: #fff; }
 .badge { width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--yellow); display: flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 700; }
 
 .center-page { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; }

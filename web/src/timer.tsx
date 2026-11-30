@@ -102,7 +102,11 @@ export function TimerProvider({ defaultMode, children }: { defaultMode: Pomodoro
     beep();
     const body = done.phase === 'work' ? p(['Focus block poora! Ab break lo.', 'Focus block done! Take a break.']) : p(['Break khatam. Wapas focus par.', 'Break over. Back to focus.']);
     if ('Notification' in window && Notification.permission === 'granted') {
-      try { new Notification('Samay', { body, icon: '/icon-192.png' }); } catch { /* some mobile browsers only allow SW notifications */ }
+      // Phones only allow notifications through the service worker.
+      const opts = { body, icon: '/icon-192.png', tag: 'samay-timer' };
+      navigator.serviceWorker?.getRegistration()
+        .then((reg) => { if (reg) return reg.showNotification('Samay', opts); new Notification('Samay', opts); })
+        .catch(() => undefined);
     }
   }, [running, left, state, advance, p]);
 

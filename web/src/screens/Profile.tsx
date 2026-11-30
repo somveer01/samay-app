@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { InstallButton } from '../components/InstallButton.tsx';
 import { LangToggle } from '../components/LangToggle.tsx';
 import { useSession } from '../session.tsx';
 
@@ -50,6 +51,7 @@ export function Profile() {
         <LangToggle block />
       </div>
 
+      <InstallButton />
       {error && <div role="alert" className="error">{error}</div>}
       <button type="button" className="btn btn-danger" onClick={() => void logout()}>{t('logout')}</button>
     </div>

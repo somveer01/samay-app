@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, UNAUTHORIZED_EVENT, type User } from './api.ts';
+import { api, ApiError, UNAUTHORIZED_EVENT, type User } from './api.ts';
 import { S, type Key, type Pair } from './i18n/strings.ts';
 
 type Lang = 'hi' | 'en';
@@ -7,6 +7,9 @@ type Lang = 'hi' | 'en';
 interface SessionValue {
   user: User | null;
   ready: boolean;
+  /** The server could not be reached, so we don't know whether we're logged in. */
+  offline: boolean;
+  reconnect: () => void;
   lang: Lang;
   role: 'student' | 'pro';
   setUser: (u: User | null) => void;
@@ -25,17 +28,32 @@ const LANG_KEY = 'samay.lang';
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [guestLang, setGuestLangState] = useState<Lang>(() => (localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'hi'));
 
-  useEffect(() => {
+  const connect = useCallback(() => {
+    setReady(false);
     api<{ user: User }>('/me')
-      .then((r) => setUser(r.user))
-      .catch(() => setUser(null))
+      .then((r) => { setUser(r.user); setOffline(false); })
+      // Only a 401 means "logged out". Anything else means the server can't be reached,
+      // and a logged-in user must not be shown the Login screen for that.
+      .catch((err) => { setUser(null); setOffline(!(err instanceof ApiError && err.status === 401)); })
       .finally(() => setReady(true));
+  }, []);
+
+  useEffect(() => {
+    connect();
     const onUnauthorized = () => setUser(null);
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-  }, []);
+  }, [connect]);
+
+  // Try again by itself when the device comes back online.
+  useEffect(() => {
+    if (!offline) return;
+    window.addEventListener('online', connect);
+    return () => window.removeEventListener('online', connect);
+  }, [offline, connect]);
 
   const lang: Lang = user?.lang ?? guestLang;
   useEffect(() => {
@@ -63,6 +81,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return {
       user,
       ready,
+      offline,
+      reconnect: connect,
       lang,
       role: user?.role ?? 'student',
       setUser,
@@ -76,7 +96,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       p: (pair) => pair[i]
     };
-  }, [user, ready, lang, setGuestLang, updateMe, logout]);
+  }, [user, ready, offline, connect, lang, setGuestLang, updateMe, logout]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

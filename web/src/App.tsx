@@ -92,8 +92,19 @@ function LoggedIn() {
 }
 
 function Gate() {
-  const { ready, user, t } = useSession();
+  const { ready, user, offline, reconnect, t } = useSession();
   if (!ready) return <div className="center-page muted">{t('loading')}</div>;
+  if (offline) {
+    return (
+      <div className="center-page">
+        <div className="stack" style={{ maxWidth: 320 }}>
+          <h1 style={{ fontSize: 32 }}>Samay</h1>
+          <div role="alert">{t('errNetwork')}</div>
+          <button type="button" className="btn btn-dark btn-lg" onClick={reconnect}>{t('retry')}</button>
+        </div>
+      </div>
+    );
+  }
   if (!user) return <Login />;
   if (!user.onboarded) return <Onboarding />;
   return <LoggedIn key={user.id} />;

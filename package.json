@@ -16,5 +16,13 @@
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^14.0.7"
+    },
+    "filelist": {
+      "minimatch": "^5.1.9"
+    }
   }
 }

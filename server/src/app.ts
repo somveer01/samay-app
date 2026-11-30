@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { secureHeaders } from 'hono/secure-headers';
 import { requireUser, type AppEnv } from './auth/session.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
@@ -45,13 +46,16 @@ export function createApp(deps: Deps) {
     api.route(path, routes);
   }
 
-  api.notFound((c) => c.json({ error: 'not_found' }, 404));
+  // A catch-all route (not notFound, which a mounted sub-app ignores) so unknown API paths
+  // never fall through to the web app's index.html.
+  api.all('*', (c) => c.json({ error: 'not_found' }, 404));
   api.onError((err, c) => {
     console.error(err);
     return c.json({ error: 'server_error' }, 500);
   });
 
   const app = new Hono();
+  app.use('*', secureHeaders({ crossOriginEmbedderPolicy: false }));
   app.route('/api', api);
   return app;
 }

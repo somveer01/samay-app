@@ -9,6 +9,14 @@ test('health reports mock mode', async () => {
   assert.deepEqual(r.json, { mode: 'mock', adapters: { mailer: 'mock', db: 'sqlite' }, version: 'test' });
 });
 
+test('unknown API paths are a JSON 404, even with a web catch-all mounted', async () => {
+  const { app, call } = testApp();
+  app.get('*', (c) => c.html('<web app>'));
+  const r = await call('GET', '/nope');
+  assert.equal(r.status, 404);
+  assert.deepEqual(r.json, { error: 'not_found' });
+});
+
 test('OTP login creates a user, a session and needs onboarding', async () => {
   const { call, mailer } = testApp();
   assert.equal((await call('GET', '/me')).status, 401);
