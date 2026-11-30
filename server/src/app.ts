@@ -4,6 +4,7 @@ import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
 import type { Mailer } from './mail/mailer.ts';
 import { authRoutes } from './routes/auth.ts';
+import { focusRoutes, settingsRoutes, thoughtRoutes } from './routes/focus.ts';
 import { logRoutes, reportRoutes } from './routes/logs.ts';
 import { meRoutes } from './routes/me.ts';
 import { taskRoutes } from './routes/tasks.ts';
@@ -28,7 +29,10 @@ export function createApp(deps: Deps) {
     ['/me', meRoutes()],
     ['/tasks', taskRoutes()],
     ['/logs', logRoutes()],
-    ['/report', reportRoutes()]
+    ['/report', reportRoutes()],
+    ['/thoughts', thoughtRoutes()],
+    ['/focus', focusRoutes()],
+    ['/settings', settingsRoutes()]
   ];
   const auth = requireUser(db);
   for (const [path, routes] of protectedRoutes) {

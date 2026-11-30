@@ -1,14 +1,19 @@
 import type { ReactNode } from 'react';
-import { AppShell, type Tab } from './components/AppShell.tsx';
 import { today } from './api.ts';
+import { AppShell, type Tab } from './components/AppShell.tsx';
+import { defaultMode, type PomodoroMode } from './content/focus.ts';
 import { go, useRoute, type Route } from './router.ts';
+import { Distractions } from './screens/Distractions.tsx';
+import { Focus } from './screens/Focus.tsx';
 import { Home } from './screens/Home.tsx';
 import { Log } from './screens/Log.tsx';
 import { Login } from './screens/Login.tsx';
-import { Report } from './screens/Report.tsx';
 import { Onboarding } from './screens/Onboarding.tsx';
 import { Profile } from './screens/Profile.tsx';
+import { Report } from './screens/Report.tsx';
 import { SessionProvider, useSession } from './session.tsx';
+import { TimerProvider } from './timer.tsx';
+import { useApi } from './useApi.ts';
 
 interface Screen {
   kicker: string;
@@ -27,6 +32,10 @@ function useScreen(route: Route): Screen {
       return { kicker: 'Module 1 + 2', title: p(['Time Log', 'Time log']), tab: 'log', body: <Log date={date} onDate={(d) => go(`log/${d}`)} /> };
     case 'report':
       return { kicker: 'Auto report', title: p(['Aapka din', 'Your day']), tab: 'log', body: <Report date={date} onDate={(d) => go(`report/${d}`)} /> };
+    case 'focus':
+      return { kicker: 'Module 4', title: 'Focus', tab: 'focus', body: <Focus /> };
+    case 'distract':
+      return { kicker: 'Module 4', title: p(['Distractions', 'Distractions']), tab: 'focus', back: 'focus', body: <Distractions /> };
     case 'profile':
       return { kicker: t('account'), title: t('profile'), tab: 'home', back: 'home', body: <Profile /> };
     default:
@@ -49,12 +58,22 @@ function Routed() {
   );
 }
 
+function LoggedIn() {
+  const { role } = useSession();
+  const settings = useApi<{ settings: { pomodoroMode: PomodoroMode | null } }>('/settings');
+  return (
+    <TimerProvider defaultMode={settings.data?.settings.pomodoroMode ?? defaultMode(role)}>
+      <Routed />
+    </TimerProvider>
+  );
+}
+
 function Gate() {
   const { ready, user, t } = useSession();
   if (!ready) return <div className="center-page muted">{t('loading')}</div>;
   if (!user) return <Login />;
   if (!user.onboarded) return <Onboarding />;
-  return <Routed />;
+  return <LoggedIn key={user.id} />;
 }
 
 export function App() {

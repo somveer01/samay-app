@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { go } from '../router.ts';
 import { useSession } from '../session.tsx';
+import { clock, useTimer } from '../timer.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 
 export type Tab = 'home' | 'learn' | 'log' | 'focus' | 'tools';
@@ -16,11 +17,13 @@ interface Props {
 
 export function AppShell({ kicker, title, tab, back, children }: Props) {
   const { t, user } = useSession();
+  const timer = useTimer();
   const tabs: { id: Tab; label: string; icon: IconName }[] = [
     { id: 'home', label: t('navHome'), icon: 'home' },
     { id: 'learn', label: t('navLearn'), icon: 'learn' },
     { id: 'log', label: t('navLog'), icon: 'log' },
-    { id: 'focus', label: t('navFocus'), icon: 'focus' },
+    // While a Pomodoro runs, the Focus tab shows the time left on every screen.
+    { id: 'focus', label: timer.running ? clock(timer.left) : t('navFocus'), icon: 'focus' },
     { id: 'tools', label: t('navTools'), icon: 'tools' }
   ];
   const initial = (user?.name || user?.email || '?').charAt(0);
