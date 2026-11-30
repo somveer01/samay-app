@@ -2,10 +2,15 @@ import type { ReactNode } from 'react';
 import { today } from './api.ts';
 import { AppShell, type Tab } from './components/AppShell.tsx';
 import { defaultMode, type PomodoroMode } from './content/focus.ts';
+import { lessons } from './content/lessons.ts';
 import { go, useRoute, type Route } from './router.ts';
+import { Energy, Quiz, Techniques, Tools } from './screens/Checks.tsx';
 import { Distractions } from './screens/Distractions.tsx';
 import { Focus } from './screens/Focus.tsx';
+import { Goals } from './screens/Goals.tsx';
 import { Home } from './screens/Home.tsx';
+import { Learn, LessonScreen } from './screens/Learn.tsx';
+import { WeekScreen } from './screens/Week.tsx';
 import { Log } from './screens/Log.tsx';
 import { Login } from './screens/Login.tsx';
 import { Onboarding } from './screens/Onboarding.tsx';
@@ -24,7 +29,7 @@ interface Screen {
 }
 
 function useScreen(route: Route): Screen {
-  const { t, p, user } = useSession();
+  const { t, p, user, role } = useSession();
   const name = user?.name || '';
   const date = route.param && /^\d{4}-\d{2}-\d{2}$/.test(route.param) && route.param <= today() ? route.param : today();
   switch (route.name) {
@@ -36,6 +41,24 @@ function useScreen(route: Route): Screen {
       return { kicker: 'Module 4', title: 'Focus', tab: 'focus', body: <Focus /> };
     case 'distract':
       return { kicker: 'Module 4', title: p(['Distractions', 'Distractions']), tab: 'focus', back: 'focus', body: <Distractions /> };
+    case 'learn':
+      return { kicker: p(['5 modules', '5 modules']), title: p(['Seekho', 'Learn']), tab: 'learn', body: <Learn /> };
+    case 'lesson': {
+      const i = Math.min(Math.max(Number(route.param) || 0, 0), 4);
+      return { kicker: `Module ${i + 1}`, title: p(lessons(role)[i].title), tab: 'learn', back: 'learn', body: <LessonScreen key={i} index={i} /> };
+    }
+    case 'tools':
+      return { kicker: p(['Saari exercises', 'All exercises']), title: 'Toolbox', tab: 'tools', body: <Tools /> };
+    case 'goals':
+      return { kicker: 'Module 3', title: 'SMART Goals', tab: 'tools', back: 'tools', body: <Goals /> };
+    case 'week':
+      return { kicker: 'Planner', title: p(['Weekly Schedule', 'Weekly schedule']), tab: 'tools', back: 'tools', body: <WeekScreen /> };
+    case 'quiz':
+      return { kicker: 'Module 5', title: p(['Taal-matol check', 'Procrastination check']), tab: 'tools', back: 'tools', body: <Quiz /> };
+    case 'energy':
+      return { kicker: 'Module 2', title: p(['4 Energies', 'Four energies']), tab: 'tools', back: 'tools', body: <Energy /> };
+    case 'tech':
+      return { kicker: 'Module 4 + 5', title: 'Techniques', tab: 'tools', back: 'tools', body: <Techniques /> };
     case 'profile':
       return { kicker: t('account'), title: t('profile'), tab: 'home', back: 'home', body: <Profile /> };
     default:

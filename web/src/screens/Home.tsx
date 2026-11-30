@@ -1,9 +1,30 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError, today } from '../api.ts';
 import { BestHoursCard } from '../components/BestHoursCard.tsx';
+import { lessons } from '../content/lessons.ts';
 import { quadrant } from '../content/quadrant.ts';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
+import { useLessonProgress } from './Learn.tsx';
+
+function NextLessonCard() {
+  const { p, role } = useSession();
+  const { data } = useLessonProgress();
+  if (!data) return null;
+  const list = lessons(role);
+  const next = list.findIndex((_, i) => !data.read.includes(i));
+  return (
+    <a href={next >= 0 ? `#/lesson/${next}` : '#/learn'} className="list-btn card-blue" style={{ color: '#fff' }}>
+      <span style={{ flex: 1 }}>
+        <span className="small" style={{ display: 'block', fontWeight: 600, color: '#cfe0f5' }}>
+          {next >= 0 ? `${p(['Aage padho', 'Continue'])} · Module ${next + 1}` : p(['Course poora!', 'Course complete!'])}
+        </span>
+        <span className="bold" style={{ display: 'block', fontSize: 15 }}>{next >= 0 ? p(list[next].title) : p(['Saare modules dobara dekho', 'Review all modules'])}</span>
+      </span>
+      <span style={{ fontFamily: 'var(--display)', fontWeight: 700 }}>{data.read.length} / {list.length}</span>
+    </a>
+  );
+}
 
 export interface Task {
   id: number;
@@ -109,6 +130,8 @@ export function Home() {
         {tasks.length >= MAX && <div className="muted">{p(['3 bade tasks ho gaye. Isse zyada overwhelm karta hai.', 'That’s 3 big tasks. More than this gets overwhelming.'])}</div>}
         {msg && <div role="alert" className="error">{msg}</div>}
       </section>
+
+      <NextLessonCard />
 
       <div className="grid2">
         {[
