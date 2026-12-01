@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dev-dist/
+dist-pages/
 coverage/
 
 # Database files (real user data never goes in git)

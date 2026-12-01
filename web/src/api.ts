@@ -14,6 +14,8 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export const UNAUTHORIZED_EVENT = 'samay:unauthorized';
 
 export async function api<T>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
+  // GitHub Pages build: no server, data stays on this device.
+  if (__LOCAL__) return (await import('./localApi.ts')).localApi<T>(path, method, body);
   const res = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',

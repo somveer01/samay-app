@@ -55,6 +55,19 @@ Asli email bhejne ke liye `.env.example` ko `.env` banao, `APP_MODE=live` aur SM
 
 SQLite file `server/data/samay.db` (git mein nahi). Backup ke liye server band karke yeh file copy karo.
 
+## GitHub Pages version (bina server)
+
+`main` par push hote hi `.github/workflows/pages.yml` app ko GitHub Pages par daalta hai
+(repo Settings → Pages → Source: **GitHub Actions** chuna hona chahiye). Is version mein login
+aur email nahi hai; data sirf us device ke browser mein rehta hai. Phone par link kholo aur
+"Install app" / "Add to Home screen" dabao; ek baar khulne ke baad offline bhi chalta hai.
+
+Local build:
+
+```powershell
+npm run build:pages -w web
+```
+
 ## Tests
 
 ```powershell

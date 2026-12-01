@@ -4,11 +4,11 @@ import { LangToggle } from '../components/LangToggle.tsx';
 import { useSession } from '../session.tsx';
 
 export function Profile() {
-  const { user, t, updateMe, logout } = useSession();
+  const { user, t, p, updateMe, logout } = useSession();
   const [name, setName] = useState(user?.name ?? '');
   const [error, setError] = useState('');
   if (!user) return null;
-  const display = user.name || user.email;
+  const display = user.name || user.email || 'Samay';
 
   const save = async (patch: Parameters<typeof updateMe>[0]) => {
     setError('');
@@ -53,7 +53,9 @@ export function Profile() {
 
       <InstallButton />
       {error && <div role="alert" className="error">{error}</div>}
-      <button type="button" className="btn btn-danger" onClick={() => void logout()}>{t('logout')}</button>
+      {__LOCAL__
+        ? <div className="muted small">{p(['Aapka data sirf isi device ke browser mein save hota hai. Browser ka data saaf karne ya app hatane par yeh mit sakta hai.', 'Your data is saved only in this device’s browser. Clearing browser data or removing the app can erase it.'])}</div>
+        : <button type="button" className="btn btn-danger" onClick={() => void logout()}>{t('logout')}</button>}
     </div>
   );
 }

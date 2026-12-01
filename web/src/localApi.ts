@@ -1,0 +1,207 @@
+// Browser-only backend for the GitHub Pages build: the same paths and responses as the
+// server API, with everything saved in this device's localStorage. No account, no email.
+import { dayReport, longestRun, type HourLog } from '../../server/src/report.ts';
+import { IDEAL, defaultPlan } from '../../server/src/week-defaults.ts';
+import { ApiError, type User } from './api.ts';
+import { shiftDate } from './format.ts';
+
+interface Task { id: number; date: string; name: string; urgent: boolean; important: boolean; done: boolean }
+interface Thought { id: number; text: string; type: number; action: number; createdAt: string }
+type Goal = Record<'main' | 's' | 'm' | 'a' | 'r' | 't', string>;
+
+interface Store {
+  user: User;
+  nextId: number;
+  tasks: Task[];
+  logs: Record<string, HourLog[]>;
+  thoughts: Thought[];
+  sessions: { date: string; minutes: number }[];
+  settings: { socialLimit: number; pomodoroMode: 'classic' | 'long' | null };
+  goals: { primary: Goal | null; balance: Goal | null };
+  plan: number[][] | null;
+  ideal: number[] | null;
+  quiz: Record<string, 'Y' | 'N'>;
+  energy: Record<string, string[]>;
+  lessons: number[];
+  techniques: Record<string, number[]>;
+}
+
+const KEY = 'samay.data.v1';
+
+const empty = (): Store => ({
+  user: { id: 1, email: '', name: '', role: 'student', lang: 'hi', onboarded: false },
+  nextId: 1, tasks: [], logs: {}, thoughts: [], sessions: [],
+  settings: { socialLimit: 45, pomodoroMode: null },
+  goals: { primary: null, balance: null }, plan: null, ideal: null,
+  quiz: {}, energy: {}, lessons: [], techniques: {}
+});
+
+function load(): Store {
+  const raw = localStorage.getItem(KEY);
+  return raw ? { ...empty(), ...(JSON.parse(raw) as Partial<Store>) } : empty();
+}
+
+const notFound = () => new ApiError(404, { error: 'not_found' });
+
+/** True for dates in the `days`-long window that ends on `end`. */
+const within = (date: string, end: string, days: number) => date <= end && date > shiftDate(end, -days);
+
+const toggleIn = <T,>(list: T[], item: T, on: boolean) => (on ? [...new Set([...list, item])] : list.filter((x) => x !== item));
+
+const week = (s: Store) => ({
+  plan: s.plan ?? defaultPlan(s.user.role),
+  ideal: s.ideal ?? IDEAL[s.user.role].slice(),
+  customized: { plan: !!s.plan, ideal: !!s.ideal }
+});
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function handle(s: Store, method: string, parts: string[], query: URLSearchParams, b: any): unknown {
+  const [area, sub] = parts;
+  const date = query.get('date') ?? '';
+  const num = Number(sub);
+
+  switch (area) {
+    case 'me':
+      if (method === 'PATCH') s.user = { ...s.user, ...b };
+      return { user: s.user };
+
+    case 'auth':
+      return { ok: true };
+
+    case 'tasks': {
+      if (method === 'GET') return { tasks: s.tasks.filter((t) => t.date === date) };
+      if (method === 'POST') {
+        if (s.tasks.filter((t) => t.date === b.date).length >= 3) throw new ApiError(400, { error: 'rule_of_3' });
+        const task: Task = { ...b, id: s.nextId++, done: false };
+        s.tasks.push(task);
+        return { task };
+      }
+      const task = s.tasks.find((t) => t.id === num);
+      if (!task) throw notFound();
+      if (method === 'DELETE') { s.tasks = s.tasks.filter((t) => t.id !== num); return { ok: true }; }
+      Object.assign(task, b);
+      return { task };
+    }
+
+    case 'logs': {
+      if (method === 'GET') return { date, hours: s.logs[date] ?? [] };
+      const { date: day, ...patch } = b;
+      const rows = s.logs[day] ?? [];
+      const next: HourLog = { task: '', urgent: '', important: '', energy: '', productivity: '', ...rows.find((r) => r.hour === num), ...patch, hour: num };
+      const others = rows.filter((r) => r.hour !== num);
+      const blank = !next.task && !next.urgent && !next.important && !next.energy && !next.productivity;
+      s.logs[day] = blank ? others : [...others, next].sort((x, y) => x.hour - y.hour);
+      return { hour: blank ? null : next };
+    }
+
+    case 'report': {
+      if (sub !== 'best') return { date, report: dayReport(s.logs[date] ?? []) };
+      const days = Number(query.get('days') ?? 7);
+      const hours = Object.entries(s.logs)
+        .filter(([d]) => within(d, date, days))
+        .flatMap(([, rows]) => rows)
+        .filter((r) => r.energy === 'High' && r.productivity === 'Productive')
+        .map((r) => r.hour);
+      return { days, best: longestRun(hours) };
+    }
+
+    case 'thoughts': {
+      if (method === 'GET') {
+        const counts = Array(7).fill(0) as number[];
+        for (const t of s.thoughts) counts[t.type]++;
+        return { thoughts: s.thoughts, counts };
+      }
+      if (method === 'POST') {
+        const thought: Thought = { type: 2, action: 4, ...b, id: s.nextId++, createdAt: new Date().toISOString() };
+        s.thoughts.unshift(thought);
+        return { thought };
+      }
+      const thought = s.thoughts.find((t) => t.id === num);
+      if (!thought) throw notFound();
+      if (method === 'DELETE') { s.thoughts = s.thoughts.filter((t) => t.id !== num); return { ok: true }; }
+      Object.assign(thought, b);
+      return { thought };
+    }
+
+    case 'focus': {
+      if (method === 'POST') { s.sessions.push({ date: b.date, minutes: b.minutes }); return { ok: true }; }
+      const sum = (list: Store['sessions']) => ({ sessions: list.length, minutes: list.reduce((n, x) => n + x.minutes, 0) });
+      return { today: sum(s.sessions.filter((x) => x.date === date)), week: sum(s.sessions.filter((x) => within(x.date, date, 7))) };
+    }
+
+    case 'settings':
+      if (method === 'PATCH') s.settings = { ...s.settings, ...b };
+      return { settings: s.settings };
+
+    case 'goals': {
+      if (method === 'GET') return { goals: s.goals };
+      const kind = sub as keyof Store['goals'];
+      const goal: Goal = { main: '', s: '', m: '', a: '', r: '', t: '', ...s.goals[kind], ...b };
+      s.goals[kind] = goal;
+      return { goal };
+    }
+
+    case 'week': {
+      if (sub === 'plan') {
+        const plan = week(s).plan.map((d) => d.slice());
+        plan[b.day][b.slot] = b.category;
+        s.plan = plan;
+      } else if (sub === 'ideal') {
+        const ideal = week(s).ideal.slice();
+        ideal[b.category] = b.pct;
+        s.ideal = ideal;
+      } else if (sub === 'reset') {
+        s.plan = null;
+        s.ideal = null;
+      }
+      return week(s);
+    }
+
+    case 'checks': {
+      const id = Number(parts[2]);
+      if (sub === 'quiz') {
+        if (method === 'GET') return { answers: s.quiz };
+        if (b.answer === null) delete s.quiz[id]; else s.quiz[id] = b.answer;
+        return { ok: true };
+      }
+      if (sub === 'energy') {
+        if (method === 'GET') {
+          const trend = Object.entries(s.energy)
+            .filter(([d, items]) => items.length && within(d, date, 7))
+            .map(([d, items]) => ({ date: d, n: items.length }))
+            .sort((x, y) => x.date.localeCompare(y.date));
+          return { items: s.energy[date] ?? [], trend };
+        }
+        s.energy[b.date] = toggleIn(s.energy[b.date] ?? [], b.item as string, b.on);
+        return { ok: true };
+      }
+      if (sub === 'lessons') {
+        if (method === 'GET') return { read: [...s.lessons].sort((x, y) => x - y) };
+        s.lessons = toggleIn(s.lessons, id, b.read);
+        return { ok: true };
+      }
+      if (sub === 'techniques') {
+        if (method === 'GET') {
+          const daysThisWeek = Object.entries(s.techniques).filter(([d, list]) => list.length && within(d, date, 7)).length;
+          return { done: s.techniques[date] ?? [], daysThisWeek };
+        }
+        s.techniques[b.date] = toggleIn(s.techniques[b.date] ?? [], b.technique as number, b.on);
+        return { ok: true };
+      }
+      throw notFound();
+    }
+
+    default:
+      throw notFound();
+  }
+}
+
+export async function localApi<T>(path: string, method: string, body?: unknown): Promise<T> {
+  const url = new URL(path, 'http://local');
+  const store = load();
+  const result = handle(store, method, url.pathname.split('/').filter(Boolean), url.searchParams, body);
+  // A full or blocked storage throws here, so the screen shows "couldn't save".
+  if (method !== 'GET') localStorage.setItem(KEY, JSON.stringify(store));
+  // Hand out a copy, like a server response would be.
+  return JSON.parse(JSON.stringify(result)) as T;
+}

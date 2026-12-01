@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../auth/session.ts';
 import type { Db } from '../db/index.ts';
+import { IDEAL, defaultPlan } from '../week-defaults.ts';
 import { bad, ctx, dateSchema, queryDate, readJson } from './util.ts';
 
 // ---------- SMART goals (Activities 3 and 10) ----------
@@ -38,13 +39,6 @@ export function goalRoutes() {
 }
 
 // ---------- Weekly schedule (Activity 10) ----------
-
-/** 8 time blocks per day; categories index the role's 9-item list (7 = sleep). */
-const WEEKDAY = { student: [7, 0, 2, 3, 4, 5, 6, 7], pro: [7, 0, 2, 3, 2, 5, 6, 7] };
-const WEEKEND = [7, 0, 1, 4, 6, 5, 6, 7];
-const IDEAL = { student: [5, 5, 30, 10, 10, 5, 5, 30, 0], pro: [5, 5, 30, 10, 5, 5, 10, 30, 0] };
-
-export const defaultPlan = (role: 'student' | 'pro') => Array.from({ length: 7 }, (_, d) => (d < 5 ? WEEKDAY[role] : WEEKEND).slice());
 
 function readWeek(db: Db, uid: number, role: 'student' | 'pro') {
   const planRows = db.prepare('SELECT day, slot, category FROM week_plan WHERE user_id = ?').all(uid) as { day: number; slot: number; category: number }[];
