@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -39,5 +40,19 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # If the repo's Pages source is still "Deploy from a branch", GitHub also publishes the
+      # raw repo (the README) on every push. Let that finish first so the app is deployed last.
+      - name: Wait for any branch-based Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 20
+          for i in $(seq 1 45); do
+            running=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" \
+              --jq '[.workflow_runs[] | select(.event == "dynamic" and .status != "completed")] | length') || running=unknown
+            echo "branch builds still running: $running"
+            [ "$running" = "0" ] && break
+            sleep 10
+          done
       - id: deployment
         uses: actions/deploy-pages@v4
