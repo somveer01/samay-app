@@ -8,6 +8,12 @@ import '@fontsource/space-grotesk/700.css';
 import './theme.css';
 import './components.css';
 import { App } from './App.tsx';
+import { keepStorage, noteFirstUse } from './backup.ts';
+
+if (__LOCAL__) {
+  noteFirstUse();
+  void keepStorage();
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

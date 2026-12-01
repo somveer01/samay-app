@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError, today } from '../api.ts';
 import { BestHoursCard } from '../components/BestHoursCard.tsx';
+import { BackupReminder } from '../components/DataSafety.tsx';
 import { lessons } from '../content/lessons.ts';
 import { quadrant } from '../content/quadrant.ts';
 import { useSession } from '../session.tsx';
@@ -83,6 +84,7 @@ export function Home() {
 
   return (
     <div className="stack">
+      {__LOCAL__ && <BackupReminder />}
       <BestHoursCard />
       <section className="stack-sm" aria-labelledby="rule3">
         <div className="spread">

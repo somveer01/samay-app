@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { RestoreButton } from '../components/DataSafety.tsx';
 import { LangToggle } from '../components/LangToggle.tsx';
 import { RolePicker } from '../components/RolePicker.tsx';
 import { useSession } from '../session.tsx';
@@ -49,6 +50,8 @@ export function Onboarding() {
           <div className="muted">{t('roleNote')}</div>
           {error && <div role="alert" className="error">{error}</div>}
           <button className="btn btn-dark btn-lg" disabled={busy}>{t('continue')}</button>
+          {/* New phone or reinstalled app: bring the old data back instead of starting over. */}
+          {__LOCAL__ && <RestoreButton confirmFirst={false} />}
         </form>
       </main>
     </div>

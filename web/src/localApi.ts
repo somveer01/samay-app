@@ -9,7 +9,7 @@ interface Task { id: number; date: string; name: string; urgent: boolean; import
 interface Thought { id: number; text: string; type: number; action: number; createdAt: string }
 type Goal = Record<'main' | 's' | 'm' | 'a' | 'r' | 't', string>;
 
-interface Store {
+export interface Store {
   user: User;
   nextId: number;
   tasks: Task[];
@@ -26,9 +26,9 @@ interface Store {
   techniques: Record<string, number[]>;
 }
 
-const KEY = 'samay.data.v1';
+export const KEY = 'samay.data.v1';
 
-const empty = (): Store => ({
+export const empty = (): Store => ({
   user: { id: 1, email: '', name: '', role: 'student', lang: 'hi', onboarded: false },
   nextId: 1, tasks: [], logs: {}, thoughts: [], sessions: [],
   settings: { socialLimit: 45, pomodoroMode: null },
@@ -36,7 +36,7 @@ const empty = (): Store => ({
   quiz: {}, energy: {}, lessons: [], techniques: {}
 });
 
-function load(): Store {
+export function load(): Store {
   const raw = localStorage.getItem(KEY);
   return raw ? { ...empty(), ...(JSON.parse(raw) as Partial<Store>) } : empty();
 }
