@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { RINGTONES, playTone, stopAlarm } from '../alarm.ts';
 import { api, today } from '../api.ts';
 import { POMODORO, modeName, type PomodoroMode } from '../content/focus.ts';
 import { useSession } from '../session.tsx';
@@ -81,6 +82,25 @@ export function Focus() {
           ? p(['Ek time par ek hi task. Phone door rakho, multitasking mat karo.', 'One task at a time. Keep the phone away, no multitasking.'])
           : p(['Break mein kuch mat padho, kuch mat dekho. Utho, paani piyo, thoda chalo.', 'During the break, don’t read or watch anything. Stand up, drink water, walk a little.'])}
       </div>
+
+      <section className="card stack-sm" aria-labelledby="alarm">
+        <div className="bold" id="alarm">{p(['Alarm aur ringtone', 'Alarm and ringtone'])}</div>
+        <button type="button" className="chip" aria-pressed={timer.prefs.sound} onClick={() => timer.setPrefs({ ...timer.prefs, sound: !timer.prefs.sound })}>
+          {timer.prefs.sound ? p(['✓ Awaaz chalu hai', '✓ Sound is on']) : p(['Awaaz band hai', 'Sound is off'])}
+        </button>
+        <div className="chip-row" role="group" aria-label="Ringtone">
+          {RINGTONES.map((r) => (
+            <button key={r.id} type="button" className="chip" aria-pressed={timer.prefs.tone === r.id}
+              onClick={() => { timer.setPrefs({ ...timer.prefs, tone: r.id }); stopAlarm(); playTone(r.id); }}>
+              {p(r.name)}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="chip" aria-pressed={timer.prefs.awake} onClick={() => timer.setPrefs({ ...timer.prefs, awake: !timer.prefs.awake })}>
+          {timer.prefs.awake ? p(['✓ Timer chalte waqt screen on', '✓ Screen stays on while timing']) : p(['Screen on rakhna band hai', 'Screen may turn off'])}
+        </button>
+        <div className="small muted">{p(['Ringtone par tap karke sun lo. Media volume badhao aur app khula rakho; phone lock ho ya app band ho toh alarm nahi bajega.', 'Tap a ringtone to hear it. Turn up media volume and keep the app open; the alarm can’t ring if the phone is locked or the app is closed.'])}</div>
+      </section>
 
       {stats.data && (
         <div className="grid2">
