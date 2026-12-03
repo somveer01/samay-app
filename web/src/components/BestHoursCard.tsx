@@ -1,5 +1,5 @@
 import { today } from '../api.ts';
-import { hourRange } from '../format.ts';
+import { rangeName } from '../../../server/src/slots.ts';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
 
@@ -21,7 +21,7 @@ export function BestHoursCard() {
   return (
     <div className="card-yellow">
       <div className="small bold">{role === 'pro' ? p(['DEEP WORK KA SABSE ACHHA TIME', 'YOUR BEST DEEP-WORK HOURS']) : p(['PADHAI KA SABSE ACHHA TIME', 'YOUR BEST STUDY HOURS'])}</div>
-      <div style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>{hourRange(data.best)}</div>
+      <div style={{ fontFamily: 'var(--display)', fontSize: 24, fontWeight: 700 }}>{rangeName(...data.best)}</div>
       <div style={{ fontSize: 13 }}>{p(['Eat the Frog: sabse mushkil task isi time karo. (Pichhle 7 din ke log se)', 'Eat the Frog: do your hardest task in this window. (From your last 7 days)'])}</div>
       <a className="btn btn-dark" href="#/focus" style={{ marginTop: 10 }}>{p(['Focus shuru karo', 'Start focus'])}</a>
     </div>

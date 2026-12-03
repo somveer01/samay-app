@@ -1,15 +1,5 @@
 import { today } from './api.ts';
 
-export function hourName(h: number): string {
-  const x = ((h % 24) + 24) % 24;
-  const n = x % 12 === 0 ? 12 : x % 12;
-  return `${n} ${x < 12 ? 'am' : 'pm'}`;
-}
-
-export function hourRange([start, end]: [number, number]): string {
-  return `${hourName(start)} – ${hourName(end)}`;
-}
-
 /** 'Aaj' / 'Today', 'Kal' / 'Yesterday', else '28 Nov'. */
 export function dayLabel(date: string, lang: 'hi' | 'en'): string {
   if (date === today()) return lang === 'en' ? 'Today' : 'Aaj';

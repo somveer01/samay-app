@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api.ts';
+import { defaultEnds, parseClock, rangeName, slotsFor, timeName, toClock, type Slot } from '../../../server/src/slots.ts';
+import { api, ApiError } from '../api.ts';
 import { DateBar, LogTabs } from '../components/DateBar.tsx';
 import { quadrant } from '../content/quadrant.ts';
-import { hourName } from '../format.ts';
 import type { Pair } from '../i18n/strings.ts';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
@@ -16,9 +16,9 @@ export interface HourLog {
   productivity: '' | 'Productive' | 'Neutral' | 'Not Productive';
 }
 
+interface Day { hours: HourLog[]; ends: number[] }
+
 const EMPTY = (hour: number): HourLog => ({ hour, task: '', urgent: '', important: '', energy: '', productivity: '' });
-// Same order as the Excel sheets: the day starts at 4 am.
-const HOURS = Array.from({ length: 24 }, (_, i) => (i + 4) % 24);
 
 type Field = 'urgent' | 'important' | 'energy' | 'productivity';
 const GROUPS: { field: Field; title: Pair; options: [Pair, string][] }[] = [
@@ -30,24 +30,41 @@ const GROUPS: { field: Field; title: Pair; options: [Pair, string][] }[] = [
 
 export function Log({ date, onDate }: { date: string; onDate: (d: string) => void }) {
   const { p, t } = useSession();
-  const { data, setData, error, reload } = useApi<{ hours: HourLog[] }>(`/logs?date=${date}`);
+  const { data, setData, error, reload } = useApi<Day>(`/logs?date=${date}`);
   const [open, setOpen] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
   const byHour = new Map((data?.hours ?? []).map((h) => [h.hour, h]));
-  const filled = (data?.hours ?? []).filter((h) => h.urgent && h.important).length;
+  // Wait for the saved times, so one-hour defaults never flash in their place.
+  const slots = data ? slotsFor(data.ends) : [];
+  const filled = slots.filter((s) => byHour.get(s.hour)?.urgent && byHour.get(s.hour)?.important).length;
+  const custom = !!data && data.ends.some((e, i) => e !== defaultEnds()[i]);
 
-  useEffect(() => setOpen(null), [date]);
+  useEffect(() => { setOpen(null); setMsg(''); }, [date]);
 
   const save = async (hour: number, patch: Partial<HourLog>) => {
-    const before = data?.hours ?? [];
+    if (!data) return;
     const next = { ...(byHour.get(hour) ?? EMPTY(hour)), ...patch };
-    setData({ hours: [...before.filter((h) => h.hour !== hour), next].sort((a, b) => a.hour - b.hour) });
+    setData((prev) => prev && { ...prev, hours: [...prev.hours.filter((h) => h.hour !== hour), next].sort((a, b) => a.hour - b.hour) });
     setMsg('');
     try {
       await api(`/logs/${hour}`, 'PUT', { date, ...patch });
     } catch {
-      setData({ hours: before });
       setMsg(t('saveFailed'));
+      void reload();
+    }
+  };
+
+  /** Returns an error message, or '' once saved. */
+  const saveTimes = async (body: { hour: number; end: number } | { reset: true }): Promise<string> => {
+    try {
+      const r = await api<{ ends: number[] }>('/logs/times', 'PUT', { date, ...body });
+      setData((prev) => prev && { ...prev, ends: r.ends });
+      return '';
+    } catch (err) {
+      const code = err instanceof ApiError ? err.data.error : '';
+      if (code === 'would_hide') return p(['Isse is din ya aage ke din ke aakhri bhare hue slot bahar ho jayenge. Chhota time chuno ya pehle un slots ko khaali karo.', 'This would push filled late slots on this or a later day out of view. Pick a shorter time or clear them first.']);
+      if (code === 'bad_time') return p(['Khatam hone ka time shuru hone ke baad ka rakho (kam se kam 5 minute, zyada se zyada 12 ghante, aur 4am tak).', 'The end must be after the start (5 minutes to 12 hours, and no later than 4am).']);
+      return t('saveFailed');
     }
   };
 
@@ -55,20 +72,37 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
     <div className="stack">
       <LogTabs current="log" date={date} />
       <DateBar date={date} onChange={onDate} />
-      <div className="muted">{p(['Har ghante par tap karo aur likho us ghante ka main kaam kya tha.', 'Tap each hour and note the main thing you did.'])} {filled} / 24 {p(['poore.', 'done.'])}</div>
+      <div className="muted">{p(['Har slot par tap karo aur likho us time ka main kaam kya tha. Time bhi wahin badal sakte ho.', 'Tap each slot and note the main thing you did. You can change its time there too.'])} {data ? `${filled} / ${slots.length} ${p(['poore.', 'done.'])}` : ''}</div>
       {!!error && !data && <div className="card row"><span className="grow error">{t('errNetwork')}</span><button className="btn" onClick={() => void reload()}>{t('retry')}</button></div>}
       {msg && <div role="alert" className="error">{msg}</div>}
       <div className="stack-sm">
-        {HOURS.map((hour) => (
-          <Slot key={`${date}-${hour}`} log={byHour.get(hour) ?? EMPTY(hour)} isOpen={open === hour}
-            onToggle={() => setOpen(open === hour ? null : hour)} onSave={(patch) => save(hour, patch)} />
+        {slots.map((slot, i) => (
+          <SlotCard key={`${date}-${slot.hour}`} slot={slot} last={i === slots.length - 1} log={byHour.get(slot.hour) ?? EMPTY(slot.hour)} isOpen={open === slot.hour}
+            onToggle={() => setOpen(open === slot.hour ? null : slot.hour)} onSave={(patch) => save(slot.hour, patch)}
+            onEnd={(end) => saveTimes({ hour: slot.hour, end })} />
         ))}
       </div>
+      {custom && (
+        <button type="button" className="btn btn-ghost" style={{ color: 'var(--blue)' }} onClick={() => void saveTimes({ reset: true }).then(setMsg)}>
+          {p(['Time wapas 1-1 ghante ka karo', 'Reset to one-hour slots'])}
+        </button>
+      )}
     </div>
   );
 }
 
-function Slot({ log, isOpen, onToggle, onSave }: { log: HourLog; isOpen: boolean; onToggle: () => void; onSave: (p: Partial<HourLog>) => void }) {
+interface SlotProps {
+  slot: Slot;
+  /** The day's final slot always ends at 4am. */
+  last: boolean;
+  log: HourLog;
+  isOpen: boolean;
+  onToggle: () => void;
+  onSave: (p: Partial<HourLog>) => void;
+  onEnd: (end: number) => Promise<string>;
+}
+
+function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProps) {
   const { p } = useSession();
   const [task, setTask] = useState(log.task);
   useEffect(() => setTask(log.task), [log.task]);
@@ -79,16 +113,19 @@ function Slot({ log, isOpen, onToggle, onSave }: { log: HourLog; isOpen: boolean
   return (
     <div className="card" style={{ padding: 0, borderColor: isOpen ? 'var(--ink)' : undefined }}>
       <button type="button" aria-expanded={isOpen} onClick={onToggle}
-        style={{ width: '100%', minHeight: 52, display: 'flex', alignItems: 'center', gap: 10, border: 0, background: 'transparent', textAlign: 'left', padding: '8px 12px' }}>
-        <span style={{ width: 50, flex: 'none', fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{hourName(log.hour)}</span>
-        <span style={{ flex: 1, minWidth: 0, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: log.task ? 'var(--ink)' : 'var(--muted)' }}>
-          {log.task || p(['Khaali', 'Empty'])}
+        style={{ width: '100%', minHeight: 56, display: 'flex', alignItems: 'center', gap: 10, border: 0, background: 'transparent', textAlign: 'left', padding: '8px 12px' }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{rangeName(slot.start, slot.end)}</span>
+          <span style={{ display: 'block', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: log.task ? 'var(--ink)' : 'var(--muted)' }}>
+            {log.task || p(['Khaali', 'Empty'])}
+          </span>
         </span>
         <span className="tag" style={{ flex: 'none', background: q?.bg ?? '#f1eee6', color: q?.fg ?? 'var(--ink)' }}>{q ? p(q.name) : p(['+ Bharo', '+ Add'])}</span>
       </button>
       {isOpen && (
         <div className="stack-sm" style={{ padding: '0 12px 12px' }}>
-          <input className="input" maxLength={120} placeholder={p(['Is ghante mein kya kiya?', 'What did you do this hour?'])} aria-label={p(['Task', 'Task'])}
+          {!last && <EndTime slot={slot} onEnd={onEnd} />}
+          <input className="input" maxLength={120} placeholder={p(['Is time mein kya kiya?', 'What did you do in this slot?'])} aria-label={p(['Task', 'Task'])}
             value={task} onChange={(e) => setTask(e.target.value)} onBlur={commitTask} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
           {GROUPS.map((g) => (
             <div key={g.field}>
@@ -107,6 +144,30 @@ function Slot({ log, isOpen, onToggle, onSave }: { log: HourLog; isOpen: boolean
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function EndTime({ slot, onEnd }: { slot: Slot; onEnd: (end: number) => Promise<string> }) {
+  const { p } = useSession();
+  const [value, setValue] = useState(toClock(slot.end));
+  const [error, setError] = useState('');
+  useEffect(() => setValue(toClock(slot.end)), [slot.end]);
+  const end = parseClock(value, slot.start);
+
+  return (
+    <div className="stack-sm" style={{ gap: 4 }}>
+      <label className="small bold" htmlFor={`end-${slot.hour}`}>
+        {p([`Time: ${timeName(slot.start)} se kab tak?`, `Time: from ${timeName(slot.start)} until?`])}
+      </label>
+      <div className="row">
+        <input id={`end-${slot.hour}`} type="time" className="input grow" value={value} onChange={(e) => { setValue(e.target.value); setError(''); }} />
+        <button type="button" className="btn" disabled={end === null || end === slot.end} onClick={() => void onEnd(end!).then(setError)}>
+          {p(['Time set karo', 'Set time'])}
+        </button>
+      </div>
+      <div className="small muted">{p(['Iske baad ke saare slot yahin se 1-1 ghante ke ho jayenge. Yeh time aage ke dino mein bhi rahega.', 'Every later slot becomes one hour from here. These times carry on to the following days.'])}</div>
+      {error && <div role="alert" className="error">{error}</div>}
     </div>
   );
 }

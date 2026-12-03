@@ -1,4 +1,4 @@
--- Samay schema, version 1. Dates are local calendar days as 'YYYY-MM-DD'.
+-- Samay schema, version 2. Dates are local calendar days as 'YYYY-MM-DD'.
 
 CREATE TABLE IF NOT EXISTS users (
   id          INTEGER PRIMARY KEY,
@@ -48,6 +48,14 @@ CREATE TABLE IF NOT EXISTS hour_logs (
   energy        TEXT NOT NULL DEFAULT '' CHECK (energy IN ('', 'High', 'Medium', 'Low')),
   productivity  TEXT NOT NULL DEFAULT '' CHECK (productivity IN ('', 'Productive', 'Neutral', 'Not Productive')),
   PRIMARY KEY (user_id, date, hour)
+);
+
+-- Custom slot times from a day onwards. ends = JSON list of the 24 slot end minutes.
+CREATE TABLE IF NOT EXISTS slot_times (
+  user_id  INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  date     TEXT NOT NULL,
+  ends     TEXT NOT NULL,
+  PRIMARY KEY (user_id, date)
 );
 
 -- Activities 3, 10: SMART goals.

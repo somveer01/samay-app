@@ -1,6 +1,7 @@
 // Browser-only backend for the GitHub Pages build: the same paths and responses as the
 // server API, with everything saved in this device's localStorage. No account, no email.
-import { dayReport, longestRun, type HourLog } from '../../server/src/report.ts';
+import { dayReport, peakIntervals, type HourLog } from '../../server/src/report.ts';
+import { defaultEnds, hoursUsing, longestSpan, scheduleOn, setSlotEnd } from '../../server/src/slots.ts';
 import { IDEAL, defaultPlan } from '../../server/src/week-defaults.ts';
 import { ApiError, type User } from './api.ts';
 import { shiftDate } from './format.ts';
@@ -14,6 +15,8 @@ export interface Store {
   nextId: number;
   tasks: Task[];
   logs: Record<string, HourLog[]>;
+  /** Custom slot end times, from that day onwards. */
+  times: Record<string, number[]>;
   thoughts: Thought[];
   sessions: { date: string; minutes: number }[];
   settings: { socialLimit: number; pomodoroMode: 'classic' | 'long' | null };
@@ -30,7 +33,7 @@ export const KEY = 'samay.data.v1';
 
 export const empty = (): Store => ({
   user: { id: 1, email: '', name: '', role: 'student', lang: 'hi', onboarded: false },
-  nextId: 1, tasks: [], logs: {}, thoughts: [], sessions: [],
+  nextId: 1, tasks: [], logs: {}, times: {}, thoughts: [], sessions: [],
   settings: { socialLimit: 45, pomodoroMode: null },
   goals: { primary: null, balance: null }, plan: null, ideal: null,
   quiz: {}, energy: {}, lessons: [], techniques: {}
@@ -84,7 +87,19 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
     }
 
     case 'logs': {
-      if (method === 'GET') return { date, hours: s.logs[date] ?? [] };
+      if (method === 'GET') return { date, hours: s.logs[date] ?? [], ends: scheduleOn(s.times, date) ?? defaultEnds() };
+      if (sub === 'times') {
+        let ends = defaultEnds();
+        if (!b.reset) {
+          const logs = Object.entries(s.logs).flatMap(([d, rows]) => rows.map((r): [string, number] => [d, r.hour]));
+          const filled = hoursUsing(Object.keys(s.times), logs, b.date);
+          const result = setSlotEnd(scheduleOn(s.times, b.date), b.hour, b.end, filled);
+          if ('error' in result) throw new ApiError(400, { error: result.error });
+          ends = result.ends;
+        }
+        s.times[b.date] = ends;
+        return { ends };
+      }
       const { date: day, ...patch } = b;
       const rows = s.logs[day] ?? [];
       const next: HourLog = { task: '', urgent: '', important: '', energy: '', productivity: '', ...rows.find((r) => r.hour === num), ...patch, hour: num };
@@ -95,14 +110,12 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
     }
 
     case 'report': {
-      if (sub !== 'best') return { date, report: dayReport(s.logs[date] ?? []) };
+      if (sub !== 'best') return { date, report: dayReport(s.logs[date] ?? [], scheduleOn(s.times, date)) };
       const days = Number(query.get('days') ?? 7);
-      const hours = Object.entries(s.logs)
+      const peaks = Object.entries(s.logs)
         .filter(([d]) => within(d, date, days))
-        .flatMap(([, rows]) => rows)
-        .filter((r) => r.energy === 'High' && r.productivity === 'Productive')
-        .map((r) => r.hour);
-      return { days, best: longestRun(hours) };
+        .flatMap(([d, rows]) => peakIntervals(rows, scheduleOn(s.times, d)));
+      return { days, best: longestSpan(peaks) };
     }
 
     case 'thoughts': {

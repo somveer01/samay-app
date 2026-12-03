@@ -1,6 +1,7 @@
+import { rangeName } from '../../../server/src/slots.ts';
 import { DateBar, LogTabs } from '../components/DateBar.tsx';
 import { quadrant } from '../content/quadrant.ts';
-import { hourRange, pct } from '../format.ts';
+import { pct } from '../format.ts';
 import type { Pair } from '../i18n/strings.ts';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
@@ -90,7 +91,7 @@ export function Report({ date, onDate }: { date: string; onDate: (d: string) => 
             <div>{insight(r)}</div>
             <div style={{ marginTop: 6 }}>
               {r.best
-                ? <>{p(['Sabse productive time:', 'Most productive time:'])} <b>{hourRange(r.best)}</b></>
+                ? <>{p(['Sabse productive time:', 'Most productive time:'])} <b>{rangeName(...r.best)}</b></>
                 : p(['Productive time jaanne ke liye Energy aur Productivity bhi bharo.', 'Fill Energy and Productivity too to find your productive hours.'])}
             </div>
           </div>

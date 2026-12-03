@@ -2,13 +2,20 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../auth/session.ts';
 import type { Db } from '../db/index.ts';
-import { dayReport, longestRun, type HourLog } from '../report.ts';
+import { dayReport, peakIntervals, type HourLog } from '../report.ts';
+import { defaultEnds, hoursUsing, longestSpan, setSlotEnd } from '../slots.ts';
 import { bad, ctx, dateSchema, queryDate, readJson } from './util.ts';
 
 const COLS = 'hour, task, urgent, important, energy, productivity';
 
 function dayRows(db: Db, uid: number, date: string): HourLog[] {
   return db.prepare(`SELECT ${COLS} FROM hour_logs WHERE user_id = ? AND date = ? ORDER BY hour`).all(uid, date) as unknown as HourLog[];
+}
+
+/** Same rule as scheduleOn(): the latest schedule saved on or before the day. */
+function dayEnds(db: Db, uid: number, date: string): number[] | undefined {
+  const row = db.prepare('SELECT ends FROM slot_times WHERE user_id = ? AND date <= ? ORDER BY date DESC LIMIT 1').get(uid, date) as { ends: string } | undefined;
+  return row ? (JSON.parse(row.ends) as number[]) : undefined;
 }
 
 const patchSchema = z
@@ -22,6 +29,11 @@ const patchSchema = z
   })
   .strict();
 
+const timesSchema = z.union([
+  z.object({ date: dateSchema, hour: z.number().int().min(0).max(23), end: z.number().int() }).strict(),
+  z.object({ date: dateSchema, reset: z.literal(true) }).strict()
+]);
+
 export function logRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -29,7 +41,26 @@ export function logRoutes() {
     const date = queryDate(c);
     if (!date) return bad(c, 'invalid_date');
     const { db, uid } = ctx(c);
-    return c.json({ date, hours: dayRows(db, uid, date) });
+    return c.json({ date, hours: dayRows(db, uid, date), ends: dayEnds(db, uid, date) ?? defaultEnds() });
+  });
+
+  /** Change when a slot ends (later slots follow), or go back to plain one-hour slots. */
+  r.put('/times', async (c) => {
+    const body = await readJson(c, timesSchema);
+    if (!body) return bad(c);
+    const { db, uid } = ctx(c);
+    let ends = defaultEnds();
+    if ('hour' in body) {
+      const saved = db.prepare('SELECT date FROM slot_times WHERE user_id = ?').all(uid) as { date: string }[];
+      const logs = db.prepare('SELECT date, hour FROM hour_logs WHERE user_id = ? AND date >= ?').all(uid, body.date) as { date: string; hour: number }[];
+      const filled = hoursUsing(saved.map((x) => x.date), logs.map((x) => [x.date, x.hour]), body.date);
+      const result = setSlotEnd(dayEnds(db, uid, body.date), body.hour, body.end, filled);
+      if ('error' in result) return bad(c, result.error);
+      ends = result.ends;
+    }
+    db.prepare('INSERT INTO slot_times (user_id, date, ends) VALUES (?, ?, ?) ON CONFLICT (user_id, date) DO UPDATE SET ends = excluded.ends')
+      .run(uid, body.date, JSON.stringify(ends));
+    return c.json({ ends });
   });
 
   /** Merge-update one hour. A row that ends up completely empty is removed. */
@@ -65,24 +96,21 @@ export function reportRoutes() {
     const date = queryDate(c);
     if (!date) return bad(c, 'invalid_date');
     const { db, uid } = ctx(c);
-    return c.json({ date, report: dayReport(dayRows(db, uid, date)) });
+    return c.json({ date, report: dayReport(dayRows(db, uid, date), dayEnds(db, uid, date)) });
   });
 
-  /** Best hours over the last N days (default 7) ending at `date`: the longest run of
-   *  hours that were High energy + Productive on at least one of those days. */
+  /** Best time over the last N days (default 7) ending at `date`: the longest stretch that
+   *  was High energy + Productive on at least one of those days. */
   r.get('/best', (c) => {
     const date = queryDate(c);
     const days = Math.min(Math.max(Number(c.req.query('days') ?? 7) || 7, 1), 60);
     if (!date) return bad(c, 'invalid_date');
     const { db, uid } = ctx(c);
-    const rows = db
-      .prepare(
-        `SELECT hour, count(*) AS n FROM hour_logs
-         WHERE user_id = ? AND date <= ? AND date > date(?, ?) AND energy = 'High' AND productivity = 'Productive'
-         GROUP BY hour`
-      )
-      .all(uid, date, date, `-${days} days`) as { hour: number; n: number }[];
-    return c.json({ days, best: longestRun(rows.map((x) => x.hour)), hours: rows });
+    const dates = db
+      .prepare('SELECT DISTINCT date FROM hour_logs WHERE user_id = ? AND date <= ? AND date > date(?, ?)')
+      .all(uid, date, date, `-${days} days`) as { date: string }[];
+    const peaks = dates.flatMap((d) => peakIntervals(dayRows(db, uid, d.date), dayEnds(db, uid, d.date)));
+    return c.json({ days, best: longestSpan(peaks) });
   });
 
   return r;
