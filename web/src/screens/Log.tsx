@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { defaultEnds, parseClock, rangeName, slotsFor, timeName, toClock, type Slot } from '../../../server/src/slots.ts';
 import { api, ApiError } from '../api.ts';
 import { DateBar, LogTabs } from '../components/DateBar.tsx';
@@ -105,10 +105,48 @@ interface SlotProps {
 function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProps) {
   const { p } = useSession();
   const [task, setTask] = useState(log.task);
-  useEffect(() => setTask(log.task), [log.task]);
+  // Keep what is being typed (trailing spaces too) unless the saved text really differs.
+  useEffect(() => setTask((cur) => (cur.trim() === log.task ? cur : log.task)), [log.task]);
   const rated = log.urgent && log.important;
   const q = rated ? quadrant(log.urgent === 'Y', log.important === 'Y') : null;
-  const commitTask = () => { if (task.trim() !== log.task) onSave({ task: task.trim() }); };
+  const filled = !!(log.task || log.urgent || log.important || log.energy || log.productivity);
+
+  // Typed text saves by itself. Waiting for the field to lose focus lost edits on phones
+  // when the app was closed or switched away from with the keyboard still open.
+  const typed = useRef<string | null>(null);
+  const timer = useRef(0);
+  const saveRef = useRef(onSave);
+  saveRef.current = onSave;
+  const flush = useCallback(() => {
+    window.clearTimeout(timer.current);
+    if (typed.current === null) return;
+    const text = typed.current.trim();
+    typed.current = null;
+    saveRef.current({ task: text });
+  }, []);
+  const type = (value: string) => {
+    setTask(value);
+    typed.current = value;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(flush, 500);
+  };
+  useEffect(() => {
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', flush);
+      flush();
+    };
+  }, [flush]);
+
+  const remove = () => {
+    if (!window.confirm(p([`${rangeName(slot.start, slot.end)} ka log mita dein?`, `Delete the log for ${rangeName(slot.start, slot.end)}?`]))) return;
+    window.clearTimeout(timer.current);
+    typed.current = null;
+    setTask('');
+    onSave({ task: '', urgent: '', important: '', energy: '', productivity: '' });
+  };
 
   return (
     <div className="card" style={{ padding: 0, borderColor: isOpen ? 'var(--ink)' : undefined }}>
@@ -126,7 +164,7 @@ function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProp
         <div className="stack-sm" style={{ padding: '0 12px 12px' }}>
           {!last && <EndTime slot={slot} onEnd={onEnd} />}
           <input className="input" maxLength={120} placeholder={p(['Is time mein kya kiya?', 'What did you do in this slot?'])} aria-label={p(['Task', 'Task'])}
-            value={task} onChange={(e) => setTask(e.target.value)} onBlur={commitTask} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+            value={task} onChange={(e) => type(e.target.value)} onBlur={flush} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
           {GROUPS.map((g) => (
             <div key={g.field}>
               <div className="small bold" style={{ marginBottom: 4 }}>{p(g.title)}</div>
@@ -142,6 +180,11 @@ function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProp
               </div>
             </div>
           ))}
+          <div className="small muted">{p(['Badlav apne aap save hote hain.', 'Changes save by themselves.'])}</div>
+          <div className="chip-row" style={{ gap: 8 }}>
+            {filled && <button type="button" className="btn btn-danger" onClick={remove}>{p(['Log mitao', 'Delete log'])}</button>}
+            <button type="button" className="btn btn-dark" onClick={() => { flush(); onToggle(); }}>{p(['Ho gaya', 'Done'])}</button>
+          </div>
         </div>
       )}
     </div>
