@@ -4,6 +4,7 @@ import { BestHoursCard } from '../components/BestHoursCard.tsx';
 import { BackupReminder } from '../components/DataSafety.tsx';
 import { lessons } from '../content/lessons.ts';
 import { quadrant } from '../content/quadrant.ts';
+import { useFeedback } from '../feedback.tsx';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
 import { useLessonProgress } from './Learn.tsx';
@@ -40,6 +41,7 @@ const MAX = 3;
 
 export function Home() {
   const { t, p } = useSession();
+  const { confirm, toast } = useFeedback();
   const date = today();
   const { data, setData, error, reload } = useApi<{ tasks: Task[] }>(`/tasks?date=${date}`);
   const tasks = data?.tasks ?? [];
@@ -56,13 +58,18 @@ export function Home() {
 
   const toggle = async (task: Task) => {
     replace({ ...task, done: !task.done });
-    try { replace((await api<{ task: Task }>(`/tasks/${task.id}`, 'PATCH', { done: !task.done })).task); }
+    try {
+      replace((await api<{ task: Task }>(`/tasks/${task.id}`, 'PATCH', { done: !task.done })).task);
+      if (!task.done) toast(p(['Shabaash! Task poora hua', 'Nice! Task done']));
+    }
     catch { replace(task); setMsg(t('saveFailed')); }
   };
 
   const remove = async (task: Task) => {
+    const ok = await confirm({ title: p(['Task hatana hai?', 'Remove this task?']), body: `“${task.name}”`, confirmLabel: p(['Haan, hatao', 'Remove']), danger: true });
+    if (!ok) return;
     setData({ tasks: tasks.filter((x) => x.id !== task.id) });
-    try { await api(`/tasks/${task.id}`, 'DELETE'); }
+    try { await api(`/tasks/${task.id}`, 'DELETE'); toast(p(['Task hata diya', 'Task removed'])); }
     catch { void reload(); setMsg(t('saveFailed')); }
   };
 
@@ -74,6 +81,7 @@ export function Home() {
       const r = await api<{ task: Task }>('/tasks', 'POST', { date, name: name.trim(), urgent, important });
       setData({ tasks: [...tasks, r.task] });
       setName('');
+      toast(p(['Task add ho gaya', 'Task added']));
     } catch (err) {
       setMsg(err instanceof ApiError && err.data.error === 'rule_of_3' ? p(['Aaj ke 3 tasks ho gaye.', 'You already have 3 tasks today.']) : t('saveFailed'));
     } finally { setBusy(false); }

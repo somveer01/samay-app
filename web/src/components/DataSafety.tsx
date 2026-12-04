@@ -1,10 +1,12 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { backupDue, canShareBackup, downloadBackup, keepStorage, lastBackup, readBackup, restoreBackup, shareBackup } from '../backup.ts';
+import { toastAfterReload, useFeedback } from '../feedback.tsx';
 import { useSession } from '../session.tsx';
 
 /** Pick a backup file and replace this device's data with it. */
 export function RestoreButton({ confirmFirst }: { confirmFirst: boolean }) {
   const { p } = useSession();
+  const { confirm } = useFeedback();
   const [error, setError] = useState('');
 
   const pick = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -15,9 +17,13 @@ export function RestoreButton({ confirmFirst }: { confirmFirst: boolean }) {
     try {
       const data = readBackup(await file.text());
       if (!data) { setError(p(['Yeh Samay ki backup file nahi hai.', 'This isn’t a Samay backup file.'])); return; }
-      const question = p(['Is phone ka abhi ka data backup wale data se badal jayega. Aage badhein?', 'The data on this device will be replaced by the backup. Continue?']);
-      if (confirmFirst && !window.confirm(question)) return;
+      if (confirmFirst && !(await confirm({
+        title: p(['Backup se data wapas laayein?', 'Restore from this backup?']),
+        body: p(['Is phone ka abhi ka data backup wale data se badal jayega.', 'The data on this device will be replaced by the backup.']),
+        confirmLabel: p(['Haan, restore', 'Restore'])
+      }))) return;
       restoreBackup(data);
+      toastAfterReload(p(['Data wapas aa gaya', 'Your data is restored']));
       window.location.hash = '/home';
       window.location.reload();
     } catch {
@@ -39,6 +45,7 @@ export function RestoreButton({ confirmFirst }: { confirmFirst: boolean }) {
 /** Profile section: storage protection status, backup and restore. */
 export function DataCard() {
   const { p, lang } = useSession();
+  const { toast } = useFeedback();
   const [protectedData, setProtected] = useState<boolean | null>(null);
   const [last, setLast] = useState(lastBackup);
   const [error, setError] = useState('');
@@ -47,7 +54,7 @@ export function DataCard() {
 
   const run = async (action: () => void | Promise<void>) => {
     setError('');
-    try { await action(); setLast(lastBackup()); }
+    try { await action(); setLast(lastBackup()); toast(p(['Backup file ban gayi', 'Backup file created'])); }
     catch (err) {
       if ((err as Error).name !== 'AbortError') setError(p(['Backup nahi bana. Dobara try karo.', 'Couldn’t make the backup. Please try again.']));
     }

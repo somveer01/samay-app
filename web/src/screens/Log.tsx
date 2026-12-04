@@ -4,6 +4,7 @@ import { api, ApiError } from '../api.ts';
 import { DateBar, LogTabs } from '../components/DateBar.tsx';
 import { quadrant } from '../content/quadrant.ts';
 import type { Pair } from '../i18n/strings.ts';
+import { useFeedback } from '../feedback.tsx';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
 
@@ -104,6 +105,7 @@ interface SlotProps {
 
 function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProps) {
   const { p } = useSession();
+  const { confirm, toast } = useFeedback();
   const [task, setTask] = useState(log.task);
   // Keep what is being typed (trailing spaces too) unless the saved text really differs.
   useEffect(() => setTask((cur) => (cur.trim() === log.task ? cur : log.task)), [log.task]);
@@ -140,12 +142,20 @@ function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProp
     };
   }, [flush]);
 
-  const remove = () => {
-    if (!window.confirm(p([`${rangeName(slot.start, slot.end)} ka log mita dein?`, `Delete the log for ${rangeName(slot.start, slot.end)}?`]))) return;
+  const remove = async () => {
+    const range = rangeName(slot.start, slot.end);
+    const ok = await confirm({
+      title: p(['Yeh log mitana hai?', 'Delete this log?']),
+      body: p([`${range}${log.task ? ` · “${log.task}”` : ''} ka task aur uske saare jawab hat jayenge. Yeh wapas nahi aayega.`, `The task and answers for ${range}${log.task ? ` · “${log.task}”` : ''} will be removed. This can’t be undone.`]),
+      confirmLabel: p(['Haan, mitao', 'Delete']),
+      danger: true
+    });
+    if (!ok) return;
     window.clearTimeout(timer.current);
     typed.current = null;
     setTask('');
     onSave({ task: '', urgent: '', important: '', energy: '', productivity: '' });
+    toast(p([`${range} ka log mita diya`, `Log for ${range} deleted`]));
   };
 
   return (
@@ -182,8 +192,8 @@ function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProp
           ))}
           <div className="small muted">{p(['Badlav apne aap save hote hain.', 'Changes save by themselves.'])}</div>
           <div className="chip-row" style={{ gap: 8 }}>
-            {filled && <button type="button" className="btn btn-danger" onClick={remove}>{p(['Log mitao', 'Delete log'])}</button>}
-            <button type="button" className="btn btn-dark" onClick={() => { flush(); onToggle(); }}>{p(['Ho gaya', 'Done'])}</button>
+            {filled && <button type="button" className="btn btn-danger" onClick={() => void remove()}>{p(['Log mitao', 'Delete log'])}</button>}
+            <button type="button" className="btn btn-dark" onClick={() => { flush(); onToggle(); if (filled || task.trim()) toast(p([`${rangeName(slot.start, slot.end)} ka log save ho gaya`, `Log for ${rangeName(slot.start, slot.end)} saved`])); }}>{p(['Ho gaya', 'Done'])}</button>
           </div>
         </div>
       )}

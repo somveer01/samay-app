@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { RINGTONES, playTone, stopAlarm } from '../alarm.ts';
 import { api, today } from '../api.ts';
 import { POMODORO, modeName, type PomodoroMode } from '../content/focus.ts';
+import { useFeedback } from '../feedback.tsx';
 import { useSession } from '../session.tsx';
 import { clock, useTimer } from '../timer.tsx';
 import { useApi } from '../useApi.ts';
@@ -11,13 +12,13 @@ interface Stats { today: { sessions: number; minutes: number }; week: { sessions
 export function Focus() {
   const { p, t, role } = useSession();
   const timer = useTimer();
+  const { toast } = useFeedback();
   const { state, left, running } = timer;
   const cfg = POMODORO[state.mode];
   const total = cfg[state.phase] * 60_000;
   const stats = useApi<Stats>(`/focus/stats?date=${today()}`);
   const thoughts = useApi<{ thoughts: unknown[] }>('/thoughts');
   const [thought, setThought] = useState('');
-  const [saved, setSaved] = useState('');
   const [msg, setMsg] = useState('');
 
   useEffect(() => { if (timer.completed) void stats.reload(); }, [timer.completed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -35,9 +36,8 @@ export function Focus() {
     try {
       await api('/thoughts', 'POST', { text: thought.trim() });
       setThought('');
-      setSaved(p(['Likh liya. Wapas kaam par!', 'Noted. Back to work!']));
+      toast(p(['Likh liya. Wapas kaam par!', 'Noted. Back to work!']));
       void thoughts.reload();
-      setTimeout(() => setSaved(''), 2500);
     } catch { setMsg(t('saveFailed')); }
   };
 
@@ -116,7 +116,6 @@ export function Focus() {
           <input className="input grow" maxLength={280} placeholder={p(['Soch likho', 'Write the thought'])} aria-label={p(['Distracting soch', 'Distracting thought'])} value={thought} onChange={(e) => setThought(e.target.value)} />
           <button className="btn btn-orange" disabled={!thought.trim()}>Save</button>
         </div>
-        {saved && <div role="status" className="small bold" style={{ color: 'var(--green)' }}>{saved}</div>}
         {msg && <div role="alert" className="error">{msg}</div>}
         <a className="link-btn" href="#/distract" style={{ display: 'flex', alignItems: 'center' }}>{count} {p(['sochein saved — dekho', 'thoughts saved — view'])}</a>
       </form>

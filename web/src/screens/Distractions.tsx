@@ -1,6 +1,7 @@
 import { api } from '../api.ts';
 import { thoughtActions, thoughtTypes } from '../content/focus.ts';
 import { pct } from '../format.ts';
+import { useFeedback } from '../feedback.tsx';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
 
@@ -8,6 +9,7 @@ interface Thought { id: number; text: string; type: number; action: number; crea
 
 export function Distractions() {
   const { p, t, role } = useSession();
+  const { confirm, toast } = useFeedback();
   const { data, setData, reload } = useApi<{ thoughts: Thought[]; counts: number[] }>('/thoughts');
   const types = thoughtTypes(role);
   const thoughts = data?.thoughts ?? [];
@@ -24,10 +26,12 @@ export function Distractions() {
   };
 
   const remove = async (th: Thought) => {
+    const ok = await confirm({ title: p(['Yeh soch mitani hai?', 'Delete this thought?']), body: `“${th.text}”`, confirmLabel: p(['Haan, mitao', 'Delete']), danger: true });
+    if (!ok) return;
     const nextCounts = [...counts];
     nextCounts[th.type]--;
     setData({ thoughts: thoughts.filter((x) => x.id !== th.id), counts: nextCounts });
-    try { await api(`/thoughts/${th.id}`, 'DELETE'); } catch { void reload(); }
+    try { await api(`/thoughts/${th.id}`, 'DELETE'); toast(p(['Soch mita di', 'Thought deleted'])); } catch { void reload(); }
   };
 
   return (

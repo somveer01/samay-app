@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { api, today } from '../api.ts';
 import { ENERGY, ENERGY_TIPS, QUIZ, TECHNIQUES, TECHNIQUE_GROUPS } from '../content/checks.ts';
+import { useFeedback } from '../feedback.tsx';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
 
 /** Activity 5: procrastination questions with instant feedback. */
 export function Quiz() {
   const { p, t } = useSession();
+  const { toast } = useFeedback();
   const { data, setData } = useApi<{ answers: Record<string, 'Y' | 'N'> }>('/checks/quiz');
   const answers = data?.answers ?? {};
 
@@ -15,7 +17,7 @@ export function Quiz() {
     const copy = { ...answers };
     if (next) copy[i] = next; else delete copy[i];
     setData({ answers: copy });
-    try { await api(`/checks/quiz/${i}`, 'PUT', { answer: next }); } catch { setData({ answers }); alert(t('saveFailed')); }
+    try { await api(`/checks/quiz/${i}`, 'PUT', { answer: next }); } catch { setData({ answers }); toast(t('saveFailed'), 'error'); }
   };
 
   return (
@@ -46,6 +48,7 @@ export function Quiz() {
 /** Module 2: daily four-energy check. */
 export function Energy() {
   const { p, t } = useSession();
+  const { toast } = useFeedback();
   const date = today();
   const { data, setData } = useApi<{ items: string[]; trend: { date: string; n: number }[] }>(`/checks/energy?date=${date}`);
   const on = new Set(data?.items ?? []);
@@ -54,7 +57,7 @@ export function Energy() {
     const was = on.has(key);
     const items = was ? [...on].filter((x) => x !== key) : [...on, key];
     if (data) setData({ ...data, items });
-    try { await api('/checks/energy', 'PUT', { date, item: key, on: !was }); } catch { if (data) setData(data); alert(t('saveFailed')); }
+    try { await api('/checks/energy', 'PUT', { date, item: key, on: !was }); } catch { if (data) setData(data); toast(t('saveFailed'), 'error'); }
   };
 
   const scores = ENERGY.map((_, a) => [0, 1, 2].filter((b) => on.has(`${a}-${b}`)).length);
@@ -93,6 +96,7 @@ export function Energy() {
 /** Modules 4 + 5: techniques with a "practised today" tick, plus the social media limit. */
 export function Techniques() {
   const { p, t } = useSession();
+  const { toast } = useFeedback();
   const date = today();
   const { data, setData } = useApi<{ done: number[]; daysThisWeek: number }>(`/checks/techniques?date=${date}`);
   const settings = useApi<{ settings: { socialLimit: number } }>('/settings');
@@ -103,7 +107,7 @@ export function Techniques() {
   const toggle = async (i: number) => {
     const was = done.has(i);
     if (data) setData({ ...data, done: was ? data.done.filter((x) => x !== i) : [...data.done, i] });
-    try { await api('/checks/techniques', 'PUT', { date, technique: i, on: !was }); } catch { if (data) setData(data); alert(t('saveFailed')); }
+    try { await api('/checks/techniques', 'PUT', { date, technique: i, on: !was }); } catch { if (data) setData(data); toast(t('saveFailed'), 'error'); }
   };
 
   const changeLimit = async (delta: number) => {

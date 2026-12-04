@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.ts';
 import { DAYS, WEEK_SLOTS, weekCategories } from '../content/checks.ts';
 import { pct } from '../format.ts';
+import { useFeedback } from '../feedback.tsx';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
 
@@ -9,6 +10,7 @@ interface Week { plan: number[][]; ideal: number[]; customized: { plan: boolean;
 
 export function WeekScreen() {
   const { p, t, role } = useSession();
+  const { confirm, toast } = useFeedback();
   const { data, setData, reload } = useApi<Week>('/week');
   const [day, setDay] = useState(() => (new Date().getDay() + 6) % 7);
   const [msg, setMsg] = useState('');
@@ -82,7 +84,8 @@ export function WeekScreen() {
       {msg && <div role="alert" className="error">{msg}</div>}
       <div className="muted small">{p(['Ek hafte baad dekho ki distribution sahi lag raha hai ya nahi, aur agle hafte ka schedule badlo.', 'After a week, check whether the split works for you and adjust next week’s schedule.'])}</div>
       {(data.customized.plan || data.customized.ideal) && (
-        <button type="button" className="btn btn-ghost" style={{ color: 'var(--blue)' }} onClick={() => void send('/week/reset', undefined, 'POST')}>
+        <button type="button" className="btn btn-ghost" style={{ color: 'var(--blue)' }} onClick={() => void confirm({ title: p(['Default schedule par wapas jaayein?', 'Reset to the default schedule?']), body: p(['Aapke badle hue blocks aur ideal % hat jayenge.', 'Your edited blocks and ideal percentages will be removed.']), confirmLabel: p(['Haan, reset', 'Reset']), danger: true })
+          .then(async (ok) => { if (ok) { await send('/week/reset', undefined, 'POST'); toast(p(['Default schedule wapas aa gaya', 'Default schedule restored'])); } })}>
           {p(['Default schedule par wapas jao', 'Reset to the default schedule'])}
         </button>
       )}

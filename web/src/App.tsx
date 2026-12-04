@@ -3,6 +3,7 @@ import { today } from './api.ts';
 import { AppShell, type Tab } from './components/AppShell.tsx';
 import { defaultMode, type PomodoroMode } from './content/focus.ts';
 import { lessons } from './content/lessons.ts';
+import { FeedbackProvider } from './feedback.tsx';
 import { go, useRoute, type Route } from './router.ts';
 import { Energy, Quiz, Techniques, Tools } from './screens/Checks.tsx';
 import { Distractions } from './screens/Distractions.tsx';
@@ -113,7 +114,9 @@ function Gate() {
 export function App() {
   return (
     <SessionProvider>
-      <Gate />
+      <FeedbackProvider>
+        <Gate />
+      </FeedbackProvider>
     </SessionProvider>
   );
 }

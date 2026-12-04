@@ -1,5 +1,6 @@
 import { api } from '../api.ts';
 import { lessons } from '../content/lessons.ts';
+import { useFeedback } from '../feedback.tsx';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
 
@@ -41,6 +42,7 @@ export function Learn() {
 export function LessonScreen({ index }: { index: number }) {
   const { p, t, role } = useSession();
   const m = lessons(role)[index];
+  const { toast } = useFeedback();
   const { data, setData } = useLessonProgress();
   if (!m) return <div className="muted">{p(['Yeh lesson nahi mila.', 'Lesson not found.'])}</div>;
   const isRead = !!data?.read.includes(index);
@@ -48,7 +50,10 @@ export function LessonScreen({ index }: { index: number }) {
   const toggle = async () => {
     const read = isRead ? (data?.read ?? []).filter((x) => x !== index) : [...(data?.read ?? []), index];
     setData({ read });
-    try { await api(`/checks/lessons/${index}`, 'PUT', { read: !isRead }); } catch { setData(data); alert(t('saveFailed')); }
+    try {
+      await api(`/checks/lessons/${index}`, 'PUT', { read: !isRead });
+      if (!isRead) toast(p(['Module poora padh liya', 'Module marked as read']));
+    } catch { setData(data); toast(t('saveFailed'), 'error'); }
   };
 
   return (

@@ -9,7 +9,10 @@ const PATHS = {
   pro: 'M3 8h18v12H3zM8 8V5h8v3M3 13h18',
   clock: 'M12 21a8 8 0 100-16 8 8 0 000 16zM12 9v4l3 2M9 2h6',
   chevronLeft: 'M15 6l-6 6 6 6',
-  chevronRight: 'M9 6l6 6-6 6'
+  chevronRight: 'M9 6l6 6-6 6',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  check: 'M5 12.5l4.5 4.5L19 7',
+  alert: 'M12 8v5M12 16.5v.5M12 3l10 18H2z'
 } as const;
 
 export type IconName = keyof typeof PATHS;

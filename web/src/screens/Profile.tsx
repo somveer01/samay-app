@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { DataCard } from '../components/DataSafety.tsx';
 import { InstallButton } from '../components/InstallButton.tsx';
 import { LangToggle } from '../components/LangToggle.tsx';
+import { useFeedback } from '../feedback.tsx';
 import { useSession } from '../session.tsx';
 
 export function Profile() {
-  const { user, t, updateMe, logout } = useSession();
+  const { user, t, p, updateMe, logout } = useSession();
+  const { toast } = useFeedback();
   const [name, setName] = useState(user?.name ?? '');
   const [error, setError] = useState('');
   if (!user) return null;
@@ -13,7 +15,7 @@ export function Profile() {
 
   const save = async (patch: Parameters<typeof updateMe>[0]) => {
     setError('');
-    try { await updateMe(patch); } catch { setError(t('saveFailed')); }
+    try { await updateMe(patch); toast(p(['Profile save ho gaya', 'Profile saved'])); } catch { setError(t('saveFailed')); }
   };
 
   return (
