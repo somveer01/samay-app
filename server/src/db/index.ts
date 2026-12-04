@@ -1,10 +1,11 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { fromFourAm } from '../slots.ts';
 
 export type Db = DatabaseSync;
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
@@ -18,6 +19,22 @@ export function openDb(path: string): Db {
     db.exec('BEGIN');
     try {
       db.exec(sql);
+      // v3: the day now starts at midnight. Rows logged between midnight and 4 am happened on
+      // the next date, and slot times saved for a 4 am start move to the new layout.
+      if (user_version === 1 || user_version === 2) {
+        // Through a copy, so a row never collides with one that has yet to move.
+        db.exec(`CREATE TEMP TABLE night AS SELECT * FROM hour_logs WHERE hour < 4;
+          DELETE FROM hour_logs WHERE hour < 4;
+          UPDATE night SET date = date(date, '+1 day');
+          INSERT INTO hour_logs SELECT * FROM night;
+          DROP TABLE night;`);
+      }
+      if (user_version === 2) {
+        const update = db.prepare('UPDATE slot_times SET ends = ? WHERE user_id = ? AND date = ?');
+        for (const row of db.prepare('SELECT user_id, date, ends FROM slot_times').all() as { user_id: number; date: string; ends: string }[]) {
+          update.run(JSON.stringify(fromFourAm(JSON.parse(row.ends) as number[])), row.user_id, row.date);
+        }
+      }
       db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
       db.exec('COMMIT');
     } catch (err) {

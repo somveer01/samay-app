@@ -1,7 +1,7 @@
 // Keeping on-device data safe (GitHub Pages build): ask the browser never to evict it, and
 // let the user keep a backup file outside the browser, which survives uninstall or a new phone.
 import { today } from './api.ts';
-import { KEY, empty, load, type Store } from './localApi.ts';
+import { KEY, load, upgrade, type Store } from './localApi.ts';
 
 const FIRST_USE = 'samay.firstUse';
 const LAST_BACKUP = 'samay.lastBackup';
@@ -64,13 +64,15 @@ export function readBackup(text: string): Store | null {
   let file: unknown;
   try { file = JSON.parse(text); } catch { return null; }
   if (!isObject(file) || file.app !== 'samay' || file.version !== 1 || !isObject(file.data)) return null;
-  const d = { ...empty(), ...file.data } as Store;
+  let d: Store;
+  // A damaged file can make the upgrade itself throw.
+  try { d = upgrade(file.data as Partial<Store>); } catch { return null; }
   const ok =
     isObject(d.user) && ['student', 'pro'].includes(d.user.role) && ['hi', 'en'].includes(d.user.lang) &&
     Number.isInteger(d.nextId) && objects(d.tasks) && objects(d.sessions) &&
     objects(d.thoughts) && d.thoughts.every((t) => Number.isInteger(t.type) && t.type >= 0 && t.type <= 6) &&
     lists(d.logs) && Object.values(d.logs).every(objects) &&
-    lists(d.times) && Object.values(d.times).every((e) => e.length === 24 && e.every(Number.isInteger)) && lists(d.energy) && lists(d.techniques) &&
+    lists(d.slotEnds) && Object.values(d.slotEnds).every((e) => e.length === 24 && e.every(Number.isInteger)) && lists(d.energy) && lists(d.techniques) &&
     Array.isArray(d.lessons) && isObject(d.quiz) && isObject(d.settings) && isObject(d.goals) &&
     (d.plan === null || (Array.isArray(d.plan) && d.plan.length === 7 && d.plan.every((x) => Array.isArray(x) && x.length === 8))) &&
     (d.ideal === null || (Array.isArray(d.ideal) && d.ideal.length === 9));

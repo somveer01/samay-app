@@ -63,7 +63,7 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
     } catch (err) {
       const code = err instanceof ApiError ? err.data.error : '';
       if (code === 'would_hide') return p(['Isse is din ya aage ke din ke aakhri bhare hue slot bahar ho jayenge. Chhota time chuno ya pehle un slots ko khaali karo.', 'This would push filled late slots on this or a later day out of view. Pick a shorter time or clear them first.']);
-      if (code === 'bad_time') return p(['Khatam hone ka time shuru hone ke baad ka rakho (kam se kam 5 minute, zyada se zyada 12 ghante, aur 4am tak).', 'The end must be after the start (5 minutes to 12 hours, and no later than 4am).']);
+      if (code === 'bad_time') return p(['Khatam hone ka time shuru hone ke baad ka rakho (kam se kam 5 minute, zyada se zyada 12 ghante, aur raat 12 baje tak).', 'The end must be after the start (5 minutes to 12 hours, and no later than midnight).']);
       return t('saveFailed');
     }
   };
@@ -93,7 +93,7 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
 
 interface SlotProps {
   slot: Slot;
-  /** The day's final slot always ends at 4am. */
+  /** The day's final slot always ends at midnight. */
   last: boolean;
   log: HourLog;
   isOpen: boolean;

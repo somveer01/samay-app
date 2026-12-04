@@ -1,4 +1,4 @@
--- Samay schema, version 2. Dates are local calendar days as 'YYYY-MM-DD'.
+-- Samay schema, version 3. Dates are local calendar days as 'YYYY-MM-DD'.
 
 CREATE TABLE IF NOT EXISTS users (
   id          INTEGER PRIMARY KEY,

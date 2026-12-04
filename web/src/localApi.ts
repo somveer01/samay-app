@@ -1,7 +1,7 @@
 // Browser-only backend for the GitHub Pages build: the same paths and responses as the
 // server API, with everything saved in this device's localStorage. No account, no email.
 import { dayReport, peakIntervals, type HourLog } from '../../server/src/report.ts';
-import { defaultEnds, hoursUsing, longestSpan, scheduleOn, setSlotEnd } from '../../server/src/slots.ts';
+import { defaultEnds, fromFourAm, hoursUsing, longestSpan, scheduleOn, setSlotEnd } from '../../server/src/slots.ts';
 import { IDEAL, defaultPlan } from '../../server/src/week-defaults.ts';
 import { ApiError, type User } from './api.ts';
 import { shiftDate } from './format.ts';
@@ -16,7 +16,7 @@ export interface Store {
   tasks: Task[];
   logs: Record<string, HourLog[]>;
   /** Custom slot end times, from that day onwards. */
-  times: Record<string, number[]>;
+  slotEnds: Record<string, number[]>;
   thoughts: Thought[];
   sessions: { date: string; minutes: number }[];
   settings: { socialLimit: number; pomodoroMode: 'classic' | 'long' | null };
@@ -33,15 +33,36 @@ export const KEY = 'samay.data.v1';
 
 export const empty = (): Store => ({
   user: { id: 1, email: '', name: '', role: 'student', lang: 'hi', onboarded: false },
-  nextId: 1, tasks: [], logs: {}, times: {}, thoughts: [], sessions: [],
+  nextId: 1, tasks: [], logs: {}, slotEnds: {}, thoughts: [], sessions: [],
   settings: { socialLimit: 45, pomodoroMode: null },
   goals: { primary: null, balance: null }, plan: null, ideal: null,
   quiz: {}, energy: {}, lessons: [], techniques: {}
 });
 
+/** The day used to run 4 am to 4 am, so a date's midnight–4 am rows happened on the next date. */
+function moveNightRows(logs: Record<string, HourLog[]>): Record<string, HourLog[]> {
+  const out: Record<string, HourLog[]> = {};
+  for (const [date, rows] of Object.entries(logs)) {
+    for (const row of rows) (out[row.hour < 4 ? shiftDate(date, 1) : date] ??= []).push(row);
+  }
+  for (const rows of Object.values(out)) rows.sort((x, y) => x.hour - y.hour);
+  return out;
+}
+
+/** Brings data saved by an earlier version of the app up to date. */
+export function upgrade(data: Partial<Store> & { times?: Record<string, number[]> }): Store {
+  const { times, ...rest } = data;
+  const store = { ...empty(), ...rest };
+  // Only data from the 4 am versions lacks slotEnds, so this runs once.
+  if (rest.slotEnds) return store;
+  store.logs = moveNightRows(store.logs);
+  if (times) store.slotEnds = Object.fromEntries(Object.entries(times).map(([day, ends]) => [day, fromFourAm(ends)]));
+  return store;
+}
+
 export function load(): Store {
   const raw = localStorage.getItem(KEY);
-  return raw ? { ...empty(), ...(JSON.parse(raw) as Partial<Store>) } : empty();
+  return raw ? upgrade(JSON.parse(raw) as Partial<Store>) : empty();
 }
 
 const notFound = () => new ApiError(404, { error: 'not_found' });
@@ -87,17 +108,17 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
     }
 
     case 'logs': {
-      if (method === 'GET') return { date, hours: s.logs[date] ?? [], ends: scheduleOn(s.times, date) ?? defaultEnds() };
+      if (method === 'GET') return { date, hours: s.logs[date] ?? [], ends: scheduleOn(s.slotEnds, date) ?? defaultEnds() };
       if (sub === 'times') {
         let ends = defaultEnds();
         if (!b.reset) {
           const logs = Object.entries(s.logs).flatMap(([d, rows]) => rows.map((r): [string, number] => [d, r.hour]));
-          const filled = hoursUsing(Object.keys(s.times), logs, b.date);
-          const result = setSlotEnd(scheduleOn(s.times, b.date), b.hour, b.end, filled);
+          const filled = hoursUsing(Object.keys(s.slotEnds), logs, b.date);
+          const result = setSlotEnd(scheduleOn(s.slotEnds, b.date), b.hour, b.end, filled);
           if ('error' in result) throw new ApiError(400, { error: result.error });
           ends = result.ends;
         }
-        s.times[b.date] = ends;
+        s.slotEnds[b.date] = ends;
         return { ends };
       }
       const { date: day, ...patch } = b;
@@ -110,11 +131,11 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
     }
 
     case 'report': {
-      if (sub !== 'best') return { date, report: dayReport(s.logs[date] ?? [], scheduleOn(s.times, date)) };
+      if (sub !== 'best') return { date, report: dayReport(s.logs[date] ?? [], scheduleOn(s.slotEnds, date)) };
       const days = Number(query.get('days') ?? 7);
       const peaks = Object.entries(s.logs)
         .filter(([d]) => within(d, date, days))
-        .flatMap(([d, rows]) => peakIntervals(rows, scheduleOn(s.times, d)));
+        .flatMap(([d, rows]) => peakIntervals(rows, scheduleOn(s.slotEnds, d)));
       return { days, best: longestSpan(peaks) };
     }
 

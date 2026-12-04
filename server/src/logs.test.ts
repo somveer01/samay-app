@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defaultEnds, longestSpan, parseClock, rangeName, scheduleOn, setSlotEnd, slotsFor } from './slots.ts';
+import { defaultEnds, fromFourAm, longestSpan, parseClock, rangeName, scheduleOn, setSlotEnd, slotsFor } from './slots.ts';
 import { testApp } from './test-helpers.ts';
 
 const day = '2026-11-30';
@@ -12,34 +12,42 @@ test('longestSpan joins touching intervals and picks the longest', () => {
   assert.deepEqual(longestSpan([[360, 420], [600, 660], [540, 600], [600, 630]]), [540, 660]);
 });
 
-test('default slots read like 4am-5am and cover the day', () => {
+test('default slots start at 12am and cover the calendar day', () => {
   const slots = slotsFor();
   assert.equal(slots.length, 24);
-  assert.equal(rangeName(slots[0].start, slots[0].end), '4am-5am');
-  assert.equal(rangeName(slots[8].start, slots[8].end), '12pm-1pm');
-  assert.equal(rangeName(slots[23].start, slots[23].end), '3am-4am');
-  assert.equal(slots[23].hour, 3);
+  assert.equal(rangeName(slots[0].start, slots[0].end), '12am-1am');
+  assert.equal(rangeName(slots[12].start, slots[12].end), '12pm-1pm');
+  assert.equal(rangeName(slots[23].start, slots[23].end), '11pm-12am');
+  assert.equal(slots[23].hour, 23);
 });
 
 test('changing one end moves every later slot', () => {
-  const r = setSlotEnd(undefined, 5, at(6, 30), []);
+  const r = setSlotEnd(undefined, 1, at(2, 30), []);
   assert.ok('ends' in r);
   const names = slotsFor(r.ends).map((s) => rangeName(s.start, s.end));
-  assert.deepEqual(names.slice(0, 4), ['4am-5am', '5am-6:30am', '6:30am-7:30am', '7:30am-8:30am']);
-  // The last slot that fits stops at 4 am.
-  assert.equal(names.at(-1), '3:30am-4am');
+  assert.deepEqual(names.slice(0, 4), ['12am-1am', '1am-2:30am', '2:30am-3:30am', '3:30am-4:30am']);
+  // The last slot that fits stops at midnight.
+  assert.equal(names.at(-1), '11:30pm-12am');
 
-  // Shorter slots leave time over: the last one stretches to 4 am.
-  const short = setSlotEnd(undefined, 4, at(4, 30), []);
+  // Shorter slots leave time over: the last one stretches to midnight.
+  const short = setSlotEnd(undefined, 0, at(0, 30), []);
   assert.ok('ends' in short);
-  assert.equal(rangeName(slotsFor(short.ends)[23].start, slotsFor(short.ends)[23].end), '2:30am-4am');
+  assert.equal(rangeName(slotsFor(short.ends)[23].start, slotsFor(short.ends)[23].end), '10:30pm-12am');
+});
+
+test('times saved for a 4am start are kept from 4am onwards', () => {
+  // Old layout: slot 0 was 4am-5am; here 5am was moved to end at 6:30am.
+  const old = Array.from({ length: 24 }, (_, i) => (i < 1 ? at(5) : at(6, 30) + 60 * (i - 1)));
+  const names = slotsFor(fromFourAm(old)).map((s) => rangeName(s.start, s.end));
+  assert.deepEqual(names.slice(0, 7), ['12am-1am', '1am-2am', '2am-3am', '3am-4am', '4am-5am', '5am-6:30am', '6:30am-7:30am']);
+  assert.equal(names.at(-1), '11:30pm-12am');
 });
 
 test('bad end times and changes that would hide a log are refused', () => {
-  assert.deepEqual(setSlotEnd(undefined, 5, at(5), []), { error: 'bad_time' });
-  assert.deepEqual(setSlotEnd(undefined, 4, at(20), []), { error: 'bad_time' });
-  assert.deepEqual(setSlotEnd(undefined, 3, at(28), []), { error: 'bad_time' });
-  assert.deepEqual(setSlotEnd(undefined, 5, at(9), [3]), { error: 'would_hide' });
+  assert.deepEqual(setSlotEnd(undefined, 1, at(1), []), { error: 'bad_time' });
+  assert.deepEqual(setSlotEnd(undefined, 0, at(16), []), { error: 'bad_time' });
+  assert.deepEqual(setSlotEnd(undefined, 23, at(24), []), { error: 'bad_time' });
+  assert.deepEqual(setSlotEnd(undefined, 1, at(5), [23]), { error: 'would_hide' });
   assert.equal(parseClock('00:30', at(23)), at(24, 30));
   assert.equal(parseClock('', 0), null);
 });
@@ -96,19 +104,19 @@ test('day report matches the Excel matrix and finds best hours', async () => {
 test('custom slot times are saved, carry forward and weigh the report', async () => {
   const { call, login } = testApp();
   await login();
-  const set = await call('PUT', '/logs/times', { date: day, hour: 4, end: at(5, 30) });
+  const set = await call('PUT', '/logs/times', { date: day, hour: 0, end: at(1, 30) });
   assert.equal(set.status, 200);
-  await call('PUT', '/logs/4', { date: day, urgent: 'Y', important: 'Y', energy: 'High', productivity: 'Productive' });
-  await call('PUT', '/logs/5', { date: day, urgent: 'N', important: 'N' });
+  await call('PUT', '/logs/0', { date: day, urgent: 'Y', important: 'Y', energy: 'High', productivity: 'Productive' });
+  await call('PUT', '/logs/1', { date: day, urgent: 'N', important: 'N' });
   const { report } = (await call('GET', `/report?date=${day}`)).json;
   assert.deepEqual(report.matrix, { YY: 1.5, YN: 0, NY: 0, NN: 1 });
-  assert.deepEqual(report.best, [at(4), at(5, 30)]);
+  assert.deepEqual(report.best, [at(0), at(1, 30)]);
 
-  assert.equal((await call('GET', '/logs?date=2026-12-02')).json.ends[0], at(5, 30));
+  assert.equal((await call('GET', '/logs?date=2026-12-02')).json.ends[0], at(1, 30));
   // A later day's last slot may not be pushed out by an earlier day's change.
-  await call('PUT', '/logs/3', { date: '2026-12-02', task: 'late' });
-  assert.equal((await call('PUT', '/logs/times', { date: day, hour: 5, end: at(10) })).json.error, 'would_hide');
-  assert.equal((await call('GET', '/logs?date=2026-11-29')).json.ends[0], at(5));
-  assert.equal((await call('PUT', '/logs/times', { date: day, hour: 4, end: at(4) })).json.error, 'bad_time');
-  assert.equal((await call('PUT', '/logs/times', { date: day, reset: true })).json.ends[0], at(5));
+  await call('PUT', '/logs/23', { date: '2026-12-02', task: 'late' });
+  assert.equal((await call('PUT', '/logs/times', { date: day, hour: 1, end: at(6) })).json.error, 'would_hide');
+  assert.equal((await call('GET', '/logs?date=2026-11-29')).json.ends[0], at(1));
+  assert.equal((await call('PUT', '/logs/times', { date: day, hour: 0, end: at(0) })).json.error, 'bad_time');
+  assert.equal((await call('PUT', '/logs/times', { date: day, reset: true })).json.ends[0], at(1));
 });
