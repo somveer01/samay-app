@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../auth/session.ts';
 import type { Db } from '../db/index.ts';
+import { weekProgress, type DaySource } from '../progress.ts';
 import { dayReport, peakIntervals, type HourLog } from '../report.ts';
 import { defaultEnds, hoursUsing, longestSpan, setSlotEnd } from '../slots.ts';
 import { bad, ctx, dateSchema, queryDate, readJson } from './util.ts';
@@ -16,6 +17,20 @@ function dayRows(db: Db, uid: number, date: string): HourLog[] {
 function dayEnds(db: Db, uid: number, date: string): number[] | undefined {
   const row = db.prepare('SELECT ends FROM slot_times WHERE user_id = ? AND date <= ? ORDER BY date DESC LIMIT 1').get(uid, date) as { ends: string } | undefined;
   return row ? (JSON.parse(row.ends) as number[]) : undefined;
+}
+
+function daySource(db: Db, uid: number, date: string): DaySource {
+  const one = (sql: string) => db.prepare(sql).get(uid, date) as { n: number; done?: number };
+  const tasks = one('SELECT count(*) AS n, COALESCE(sum(done), 0) AS done FROM tasks WHERE user_id = ? AND date = ?');
+  return {
+    rows: dayRows(db, uid, date),
+    ends: dayEnds(db, uid, date),
+    tasks: tasks.n,
+    tasksDone: tasks.done ?? 0,
+    focus: one('SELECT COALESCE(sum(minutes), 0) AS n FROM focus_sessions WHERE user_id = ? AND date = ?').n,
+    energy: one('SELECT count(*) AS n FROM energy_checks WHERE user_id = ? AND date = ?').n,
+    techniques: one('SELECT count(*) AS n FROM technique_practice WHERE user_id = ? AND date = ?').n
+  };
 }
 
 const patchSchema = z
@@ -97,6 +112,14 @@ export function reportRoutes() {
     if (!date) return bad(c, 'invalid_date');
     const { db, uid } = ctx(c);
     return c.json({ date, report: dayReport(dayRows(db, uid, date), dayEnds(db, uid, date)) });
+  });
+
+  /** Monday-to-Sunday progress for the week holding `date`, counted up to that day. */
+  r.get('/week', (c) => {
+    const date = queryDate(c);
+    if (!date) return bad(c, 'invalid_date');
+    const { db, uid } = ctx(c);
+    return c.json(weekProgress(date, (d) => daySource(db, uid, d)));
   });
 
   /** Best time over the last N days (default 7) ending at `date`: the longest stretch that

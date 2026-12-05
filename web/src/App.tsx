@@ -16,6 +16,7 @@ import { Log } from './screens/Log.tsx';
 import { Login } from './screens/Login.tsx';
 import { Onboarding } from './screens/Onboarding.tsx';
 import { Profile } from './screens/Profile.tsx';
+import { Progress } from './screens/Progress.tsx';
 import { Report } from './screens/Report.tsx';
 import { SessionProvider, useSession } from './session.tsx';
 import { TimerProvider } from './timer.tsx';
@@ -38,6 +39,8 @@ function useScreen(route: Route): Screen {
       return { kicker: 'Module 1 + 2', title: p(['Time Log', 'Time log']), tab: 'log', body: <Log date={date} onDate={(d) => go(`log/${d}`)} /> };
     case 'report':
       return { kicker: 'Auto report', title: p(['Aapka din', 'Your day']), tab: 'log', body: <Report date={date} onDate={(d) => go(`report/${d}`)} /> };
+    case 'progress':
+      return { kicker: 'Auto report', title: p(['Hafte ki progress', 'Weekly progress']), tab: 'log', body: <Progress date={date} onDate={(d) => go(`progress/${d}`)} /> };
     case 'focus':
       return { kicker: 'Module 4', title: 'Focus', tab: 'focus', body: <Focus /> };
     case 'distract':

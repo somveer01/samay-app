@@ -1,5 +1,6 @@
 // Browser-only backend for the GitHub Pages build: the same paths and responses as the
 // server API, with everything saved in this device's localStorage. No account, no email.
+import { weekProgress, type DaySource } from '../../server/src/progress.ts';
 import { dayReport, peakIntervals, type HourLog } from '../../server/src/report.ts';
 import { defaultEnds, fromFourAm, hoursUsing, longestSpan, scheduleOn, setSlotEnd } from '../../server/src/slots.ts';
 import { IDEAL, defaultPlan } from '../../server/src/week-defaults.ts';
@@ -63,6 +64,19 @@ export function upgrade(data: Partial<Store> & { times?: Record<string, number[]
 export function load(): Store {
   const raw = localStorage.getItem(KEY);
   return raw ? upgrade(JSON.parse(raw) as Partial<Store>) : empty();
+}
+
+function daySource(s: Store, date: string): DaySource {
+  const tasks = s.tasks.filter((t) => t.date === date);
+  return {
+    rows: s.logs[date] ?? [],
+    ends: scheduleOn(s.slotEnds, date),
+    tasks: tasks.length,
+    tasksDone: tasks.filter((t) => t.done).length,
+    focus: s.sessions.filter((x) => x.date === date).reduce((n, x) => n + x.minutes, 0),
+    energy: s.energy[date]?.length ?? 0,
+    techniques: s.techniques[date]?.length ?? 0
+  };
 }
 
 const notFound = () => new ApiError(404, { error: 'not_found' });
@@ -131,6 +145,7 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
     }
 
     case 'report': {
+      if (sub === 'week') return weekProgress(date, (d) => daySource(s, d));
       if (sub !== 'best') return { date, report: dayReport(s.logs[date] ?? [], scheduleOn(s.slotEnds, date)) };
       const days = Number(query.get('days') ?? 7);
       const peaks = Object.entries(s.logs)

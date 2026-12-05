@@ -20,13 +20,14 @@ export function DateBar({ date, onChange }: { date: string; onChange: (d: string
   );
 }
 
-/** Seg switch between the hour log and its report, keeping the chosen day. */
-export function LogTabs({ current, date }: { current: 'log' | 'report'; date: string }) {
+/** Seg switch between the hour log, the day's report and the week, keeping the chosen day. */
+export function LogTabs({ current, date }: { current: 'log' | 'report' | 'progress'; date: string }) {
   const { p } = useSession();
   return (
     <div className="seg" role="group" aria-label={p(['Log ya report', 'Log or report'])}>
       <button type="button" aria-pressed={current === 'log'} onClick={() => (window.location.hash = `/log/${date}`)}>{p(['Ghante bharo', 'Log hours'])}</button>
-      <button type="button" aria-pressed={current === 'report'} onClick={() => (window.location.hash = `/report/${date}`)}>{p(['Report dekho', 'See report'])}</button>
+      <button type="button" aria-pressed={current === 'report'} onClick={() => (window.location.hash = `/report/${date}`)}>{p(['Din report', 'Day report'])}</button>
+      <button type="button" aria-pressed={current === 'progress'} onClick={() => (window.location.hash = `/progress/${date}`)}>{p(['Hafta', 'Week'])}</button>
     </div>
   );
 }

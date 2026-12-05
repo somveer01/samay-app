@@ -166,6 +166,7 @@ export function Tools() {
     ['M4', ['Distraction Tracker', 'Distraction tracker'], ['Kya dhyan bhatkata hai aur kya karein', 'What pulls your focus and what to do'], 'distract'],
     ['M5', ['Taal-matol Check', 'Procrastination check'], ['Taal-matol ki asli wajah', 'Find the real reason you put things off'], 'quiz'],
     ['M5', ['Techniques + Stress', 'Techniques + stress'], ['Eat the Frog, Rule of 3 aur baaki', 'Eat the Frog, Rule of 3 and more'], 'tech'],
+    ['+', ['Hafte ki Progress', 'Weekly progress'], ['Is hafte aapne kitna kiya', 'How much you did this week'], 'progress'],
     ['+', ['Weekly Schedule', 'Weekly schedule'], ['Category wise asli vs ideal time', 'Actual vs ideal time by category'], 'week']
   ];
   return (
