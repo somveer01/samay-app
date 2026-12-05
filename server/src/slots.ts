@@ -1,6 +1,7 @@
 // Time slots of a logged day, shared by the API and the browser-only build.
 // Times are minutes from midnight; the logging day is the calendar day, 12 am to 12 am.
 // A slot keeps its identity (`hour`, the log row key) when its times move. A schedule is the list of the 24 slot end times.
+// A filled slot's times never change on their own. An empty slot squeezed to no length is not shown.
 
 export const DAY_START = 0;
 export const DAY_END = DAY_START + 24 * 60;
@@ -27,22 +28,54 @@ export function slotsFor(ends: number[] = defaultEnds()): Slot[] {
   for (let i = 0; i < 24; i++) {
     const start = i ? ends[i - 1] : DAY_START;
     if (start >= DAY_END) break;
-    out.push({ hour: i, start, end: i === 23 ? DAY_END : Math.min(ends[i], DAY_END) });
+    const end = i === 23 ? DAY_END : Math.min(ends[i], DAY_END);
+    if (end > start) out.push({ hour: i, start, end });
   }
   return out;
 }
 
-export type TimeError = 'bad_time' | 'would_hide';
+/** Share the time from `from` to `to` among the empty slots [first, last): one hour each, the
+ *  last one taking what is left. */
+function fill(ends: number[], first: number, last: number, from: number, to: number) {
+  for (let i = first; i < last; i++) ends[i] = i === last - 1 ? to : Math.min(from + 60 * (i - first + 1), to);
+}
 
-/** Move the end of one slot; every later slot becomes one hour long from there.
- *  Refused if it would push an hour that already has a log out of the day. */
-export function setSlotEnd(ends: number[] | undefined, hour: number, end: number, filled: number[]): { ends: number[] } | { error: TimeError } {
+export type TimeError = 'bad_time' | 'moves_next' | 'overlaps';
+
+/** Move the end of one slot. Empty slots after it are laid out again, filled ones stay put.
+ *  Only the next filled slot's start may have to move, and only when `move` says the user agreed. */
+export function setSlotEnd(ends: number[] | undefined, hour: number, end: number, filled: number[], move = false): { ends: number[] } | { error: TimeError } {
   const current = ends ?? defaultEnds();
   const slot = slotsFor(current).find((s) => s.hour === hour);
   if (!slot || hour === 23 || !Number.isInteger(end) || end - slot.start < MIN_SLOT || end - slot.start > MAX_SLOT || end > DAY_END) return { error: 'bad_time' };
-  const next = current.map((e, i) => (i < hour ? e : end + 60 * (i - hour)));
-  const visible = new Set(slotsFor(next).map((s) => s.hour));
-  return filled.every((h) => visible.has(h)) ? { ends: next } : { error: 'would_hide' };
+  const next = current.slice();
+  next[hour] = end;
+  const kept = slotsFor(current).find((s) => s.hour > hour && filled.includes(s.hour));
+  if (!kept) {
+    for (let i = hour + 1; i < 24; i++) next[i] = end + 60 * (i - hour);
+  } else if (end !== kept.start && (end > kept.start || kept.hour === hour + 1)) {
+    if (kept.end - end < MIN_SLOT) return { error: 'overlaps' };
+    if (!move) return { error: 'moves_next' };
+    for (let i = hour + 1; i < kept.hour; i++) next[i] = end;
+  } else {
+    fill(next, hour + 1, kept.hour, end, kept.start);
+  }
+  return { ends: next };
+}
+
+/** Back to one-hour slots wherever nothing is filled in. */
+export function resetEmpty(ends: number[] | undefined, filled: number[]): number[] {
+  const next = defaultEnds();
+  let i = 0;
+  let from = DAY_START;
+  for (const slot of slotsFor(ends).filter((s) => filled.includes(s.hour))) {
+    fill(next, i, slot.hour, from, slot.start);
+    next[slot.hour] = slot.end;
+    i = slot.hour + 1;
+    from = slot.end;
+  }
+  for (; i < 24; i++) next[i] = from += 60;
+  return next;
 }
 
 /** A day without its own schedule uses the latest one saved on an earlier day. */
@@ -51,12 +84,10 @@ export function scheduleOn(times: Record<string, number[]>, date: string): numbe
   return day ? times[day] : undefined;
 }
 
-/** Hours logged on any day a schedule saved on `date` would apply to: that day and the later
- *  ones, up to the next day that has its own times. None of them may be pushed out of view. */
-export function hoursUsing(times: string[], logs: [date: string, hour: number][], date: string): number[] {
-  const next = times.filter((d) => d > date).sort()[0];
-  return logs.filter(([d]) => d >= date && (!next || d < next)).map(([, hour]) => hour);
-}
+/** Later days with a log that still borrow their times. Their times are saved for them before
+ *  an earlier day changes, so a day that has been filled in never moves. */
+export const daysToPin = (own: string[], logged: string[], date: string): string[] =>
+  [...new Set(logged)].filter((d) => d > date && !own.includes(d));
 
 /** 'HH:MM' from a time input → the first such moment after `after`. */
 export function parseClock(value: string, after: number): number | null {

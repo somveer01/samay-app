@@ -4,7 +4,7 @@ import type { AppEnv } from '../auth/session.ts';
 import type { Db } from '../db/index.ts';
 import { weekProgress, type DaySource } from '../progress.ts';
 import { dayReport, peakIntervals, type HourLog } from '../report.ts';
-import { defaultEnds, hoursUsing, longestSpan, setSlotEnd } from '../slots.ts';
+import { daysToPin, defaultEnds, longestSpan, resetEmpty, setSlotEnd } from '../slots.ts';
 import { bad, ctx, dateSchema, queryDate, readJson } from './util.ts';
 
 const COLS = 'hour, task, urgent, important, energy, productivity';
@@ -45,7 +45,7 @@ const patchSchema = z
   .strict();
 
 const timesSchema = z.union([
-  z.object({ date: dateSchema, hour: z.number().int().min(0).max(23), end: z.number().int() }).strict(),
+  z.object({ date: dateSchema, hour: z.number().int().min(0).max(23), end: z.number().int(), move: z.boolean().optional() }).strict(),
   z.object({ date: dateSchema, reset: z.literal(true) }).strict()
 ]);
 
@@ -59,22 +59,26 @@ export function logRoutes() {
     return c.json({ date, hours: dayRows(db, uid, date), ends: dayEnds(db, uid, date) ?? defaultEnds() });
   });
 
-  /** Change when a slot ends (later slots follow), or go back to plain one-hour slots. */
+  /** Change when a slot ends, or reset the empty slots to one hour. Filled slots keep their times. */
   r.put('/times', async (c) => {
     const body = await readJson(c, timesSchema);
     if (!body) return bad(c);
     const { db, uid } = ctx(c);
-    let ends = defaultEnds();
+    const current = dayEnds(db, uid, body.date);
+    const filled = dayRows(db, uid, body.date).map((x) => x.hour);
+    let ends: number[];
     if ('hour' in body) {
-      const saved = db.prepare('SELECT date FROM slot_times WHERE user_id = ?').all(uid) as { date: string }[];
-      const logs = db.prepare('SELECT date, hour FROM hour_logs WHERE user_id = ? AND date >= ?').all(uid, body.date) as { date: string; hour: number }[];
-      const filled = hoursUsing(saved.map((x) => x.date), logs.map((x) => [x.date, x.hour]), body.date);
-      const result = setSlotEnd(dayEnds(db, uid, body.date), body.hour, body.end, filled);
+      const result = setSlotEnd(current, body.hour, body.end, filled, body.move);
       if ('error' in result) return bad(c, result.error);
       ends = result.ends;
+    } else {
+      ends = resetEmpty(current, filled);
     }
-    db.prepare('INSERT INTO slot_times (user_id, date, ends) VALUES (?, ?, ?) ON CONFLICT (user_id, date) DO UPDATE SET ends = excluded.ends')
-      .run(uid, body.date, JSON.stringify(ends));
+    const own = (db.prepare('SELECT date FROM slot_times WHERE user_id = ?').all(uid) as { date: string }[]).map((x) => x.date);
+    const logged = (db.prepare('SELECT DISTINCT date FROM hour_logs WHERE user_id = ?').all(uid) as { date: string }[]).map((x) => x.date);
+    const pinned = daysToPin(own, logged, body.date).map((d) => [d, dayEnds(db, uid, d) ?? defaultEnds()] as const);
+    const store = db.prepare('INSERT INTO slot_times (user_id, date, ends) VALUES (?, ?, ?) ON CONFLICT (user_id, date) DO UPDATE SET ends = excluded.ends');
+    for (const [d, kept] of [...pinned, [body.date, ends] as const]) store.run(uid, d, JSON.stringify(kept));
     return c.json({ ends });
   });
 

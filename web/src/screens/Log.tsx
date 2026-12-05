@@ -31,6 +31,7 @@ const GROUPS: { field: Field; title: Pair; options: [Pair, string][] }[] = [
 
 export function Log({ date, onDate }: { date: string; onDate: (d: string) => void }) {
   const { p, t } = useSession();
+  const { confirm, toast } = useFeedback();
   const { data, setData, error, reload } = useApi<Day>(`/logs?date=${date}`);
   const [open, setOpen] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
@@ -56,17 +57,41 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
   };
 
   /** Returns an error message, or '' once saved. */
-  const saveTimes = async (body: { hour: number; end: number } | { reset: true }): Promise<string> => {
+  const saveTimes = async (body: { hour: number; end: number; move?: boolean } | { reset: true }): Promise<string> => {
     try {
       const r = await api<{ ends: number[] }>('/logs/times', 'PUT', { date, ...body });
       setData((prev) => prev && { ...prev, ends: r.ends });
       return '';
     } catch (err) {
       const code = err instanceof ApiError ? err.data.error : '';
-      if (code === 'would_hide') return p(['Isse is din ya aage ke din ke aakhri bhare hue slot bahar ho jayenge. Chhota time chuno ya pehle un slots ko khaali karo.', 'This would push filled late slots on this or a later day out of view. Pick a shorter time or clear them first.']);
+      // A filled slot is in the way: say which, and change it only if the user agrees.
+      const next = 'hour' in body ? slots.find((s) => { const l = byHour.get(s.hour); return s.hour > body.hour && l && (l.task || l.urgent || l.important || l.energy || l.productivity); }) : undefined;
+      if (next && 'hour' in body && (code === 'moves_next' || code === 'overlaps')) {
+        const task = byHour.get(next.hour)?.task;
+        const name = `${rangeName(next.start, next.end)}${task ? ` · “${task}”` : ''}`;
+        if (code === 'overlaps') return p([`Aage ${name} bhara hua hai, yeh time usko poora dhak dega. Pehle us slot ka time badlo ya use mitao.`, `${name} is filled in and this time would cover all of it. Change or delete that slot first.`]);
+        const ok = await confirm({
+          title: p(['Agle bhare slot ka time badlein?', 'Change the next filled slot?']),
+          body: p([`${name} ab ${rangeName(body.end, next.end)} ho jayega. Uska task aur jawab wahi rahenge.`, `${name} will become ${rangeName(body.end, next.end)}. Its task and answers stay.`]),
+          confirmLabel: p(['Haan, badlo', 'Change it'])
+        });
+        return ok ? saveTimes({ ...body, move: true }) : '';
+      }
       if (code === 'bad_time') return p(['Khatam hone ka time shuru hone ke baad ka rakho (kam se kam 5 minute, zyada se zyada 12 ghante, aur raat 12 baje tak).', 'The end must be after the start (5 minutes to 12 hours, and no later than midnight).']);
       return t('saveFailed');
     }
+  };
+
+  const resetTimes = async () => {
+    const ok = await confirm({
+      title: p(['Khaali slot reset karein?', 'Reset the empty slots?']),
+      body: p(['Sirf khaali slot 1-1 ghante ke honge. Bhare hue slot ka time nahi badlega.', 'Only empty slots go back to one hour. Filled slots keep their times.']),
+      confirmLabel: p(['Haan, reset', 'Reset'])
+    });
+    if (!ok) return;
+    const failed = await saveTimes({ reset: true });
+    setMsg(failed);
+    if (!failed) toast(p(['Khaali slot reset ho gaye', 'Empty slots reset']));
   };
 
   return (
@@ -90,8 +115,8 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
         ))}
       </div>
       {custom && (
-        <button type="button" className="btn btn-ghost" style={{ color: 'var(--blue)' }} onClick={() => void saveTimes({ reset: true }).then(setMsg)}>
-          {p(['Time wapas 1-1 ghante ka karo', 'Reset to one-hour slots'])}
+        <button type="button" className="btn btn-ghost" style={{ color: 'var(--blue)' }} onClick={() => void resetTimes()}>
+          {p(['Khaali slot 1-1 ghante ke karo', 'Reset empty slots to one hour'])}
         </button>
       )}
     </div>
@@ -226,7 +251,7 @@ function EndTime({ slot, onEnd }: { slot: Slot; onEnd: (end: number) => Promise<
           {p(['Time set karo', 'Set time'])}
         </button>
       </div>
-      <div className="small muted">{p(['Iske baad ke saare slot yahin se 1-1 ghante ke ho jayenge. Yeh time aage ke dino mein bhi rahega.', 'Every later slot becomes one hour from here. These times carry on to the following days.'])}</div>
+      <div className="small muted">{p(['Iske baad ke khaali slot yahin se bante hain. Bhare hue slot apne aap nahi badalte. Yeh time aage ke khaali dino mein bhi rahega.', 'Empty slots after this follow from here. Filled slots never change by themselves. These times carry on to later empty days.'])}</div>
       {error && <div role="alert" className="error">{error}</div>}
     </div>
   );

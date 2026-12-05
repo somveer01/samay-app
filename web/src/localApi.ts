@@ -2,7 +2,7 @@
 // server API, with everything saved in this device's localStorage. No account, no email.
 import { weekProgress, type DaySource } from '../../server/src/progress.ts';
 import { dayReport, peakIntervals, type HourLog } from '../../server/src/report.ts';
-import { defaultEnds, fromFourAm, hoursUsing, longestSpan, scheduleOn, setSlotEnd } from '../../server/src/slots.ts';
+import { daysToPin, defaultEnds, fromFourAm, longestSpan, resetEmpty, scheduleOn, setSlotEnd } from '../../server/src/slots.ts';
 import { IDEAL, defaultPlan } from '../../server/src/week-defaults.ts';
 import { ApiError, type User } from './api.ts';
 import { shiftDate } from './format.ts';
@@ -124,14 +124,19 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
     case 'logs': {
       if (method === 'GET') return { date, hours: s.logs[date] ?? [], ends: scheduleOn(s.slotEnds, date) ?? defaultEnds() };
       if (sub === 'times') {
-        let ends = defaultEnds();
-        if (!b.reset) {
-          const logs = Object.entries(s.logs).flatMap(([d, rows]) => rows.map((r): [string, number] => [d, r.hour]));
-          const filled = hoursUsing(Object.keys(s.slotEnds), logs, b.date);
-          const result = setSlotEnd(scheduleOn(s.slotEnds, b.date), b.hour, b.end, filled);
+        const current = scheduleOn(s.slotEnds, b.date);
+        const filled = (s.logs[b.date] ?? []).map((r) => r.hour);
+        let ends: number[];
+        if (b.reset) {
+          ends = resetEmpty(current, filled);
+        } else {
+          const result = setSlotEnd(current, b.hour, b.end, filled, b.move);
           if ('error' in result) throw new ApiError(400, { error: result.error });
           ends = result.ends;
         }
+        const logged = Object.keys(s.logs).filter((d) => s.logs[d].length);
+        const pinned = daysToPin(Object.keys(s.slotEnds), logged, b.date).map((d) => [d, scheduleOn(s.slotEnds, d) ?? defaultEnds()] as const);
+        for (const [d, kept] of pinned) s.slotEnds[d] = kept;
         s.slotEnds[b.date] = ends;
         return { ends };
       }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defaultEnds, durationName, fromFourAm, longestSpan, parseClock, rangeName, scheduleOn, setSlotEnd, slotsFor } from './slots.ts';
+import { defaultEnds, durationName, fromFourAm, longestSpan, parseClock, rangeName, resetEmpty, scheduleOn, setSlotEnd, slotsFor } from './slots.ts';
 import { testApp } from './test-helpers.ts';
 
 const day = '2026-11-30';
@@ -50,11 +50,39 @@ test('times saved for a 4am start are kept from 4am onwards', () => {
   assert.equal(names.at(-1), '11:30pm-12am');
 });
 
-test('bad end times and changes that would hide a log are refused', () => {
+const names = (ends: number[], n = 6) => slotsFor(ends).slice(0, n).map((s) => rangeName(s.start, s.end));
+const endsOf = (r: ReturnType<typeof setSlotEnd>) => { assert.ok('ends' in r, JSON.stringify(r)); return r.ends; };
+
+test('filled slots keep their times when an earlier slot changes', () => {
+  // Slot 3 (3am-4am) is filled.
+  const longer = endsOf(setSlotEnd(undefined, 0, at(2, 30), [3]));
+  assert.deepEqual(names(longer, 4), ['12am-2:30am', '2:30am-3am', '3am-4am', '4am-5am']);
+  assert.equal(slotsFor(longer).find((s) => s.start === at(3))?.hour, 3);
+  // Ending exactly where it starts leaves no empty slot between; shrinking brings them back.
+  const exact = endsOf(setSlotEnd(undefined, 0, at(3), [3]));
+  assert.deepEqual(names(exact, 3), ['12am-3am', '3am-4am', '4am-5am']);
+  assert.deepEqual(names(endsOf(setSlotEnd(exact, 0, at(1), [3])), 4), ['12am-1am', '1am-2am', '2am-3am', '3am-4am']);
+});
+
+test('the next filled slot moves only with permission', () => {
+  assert.deepEqual(setSlotEnd(undefined, 0, at(1, 30), [0, 1, 2]), { error: 'moves_next' });
+  assert.deepEqual(names(endsOf(setSlotEnd(undefined, 0, at(1, 30), [0, 1, 2], true)), 3), ['12am-1:30am', '1:30am-2am', '2am-3am']);
+  assert.deepEqual(setSlotEnd(undefined, 0, at(2), [1], true), { error: 'overlaps' });
+});
+
+test('reset only touches empty slots', () => {
+  let ends = endsOf(setSlotEnd(undefined, 0, at(2, 30), []));
+  ends = endsOf(setSlotEnd(ends, 1, at(4, 30), [0]));
+  assert.deepEqual(names(resetEmpty(ends, [0, 1]), 3), ['12am-2:30am', '2:30am-4:30am', '4:30am-5:30am']);
+  assert.deepEqual(resetEmpty(ends, []), defaultEnds());
+  const later = endsOf(setSlotEnd(undefined, 2, at(4, 15), []));
+  assert.deepEqual(names(resetEmpty(later, [3]), 5), ['12am-1am', '1am-2am', '2am-4:15am', '4:15am-5:15am', '5:15am-6:15am']);
+});
+
+test('bad end times are refused', () => {
   assert.deepEqual(setSlotEnd(undefined, 1, at(1), []), { error: 'bad_time' });
   assert.deepEqual(setSlotEnd(undefined, 0, at(16), []), { error: 'bad_time' });
   assert.deepEqual(setSlotEnd(undefined, 23, at(24), []), { error: 'bad_time' });
-  assert.deepEqual(setSlotEnd(undefined, 1, at(5), [23]), { error: 'would_hide' });
   assert.equal(parseClock('00:30', at(23)), at(24, 30));
   assert.equal(parseClock('', 0), null);
 });
@@ -120,10 +148,15 @@ test('custom slot times are saved, carry forward and weigh the report', async ()
   assert.deepEqual(report.best, [at(0), at(1, 30)]);
 
   assert.equal((await call('GET', '/logs?date=2026-12-02')).json.ends[0], at(1, 30));
-  // A later day's last slot may not be pushed out by an earlier day's change.
+  // A later day that has been filled in keeps its times when an earlier day changes.
   await call('PUT', '/logs/23', { date: '2026-12-02', task: 'late' });
-  assert.equal((await call('PUT', '/logs/times', { date: day, hour: 1, end: at(6) })).json.error, 'would_hide');
+  const before = (await call('GET', '/logs?date=2026-12-02')).json.ends;
+  assert.equal((await call('PUT', '/logs/times', { date: day, hour: 0, end: at(3) })).json.error, 'overlaps');
+  assert.equal((await call('PUT', '/logs/times', { date: day, hour: 0, end: at(2), move: true })).status, 200);
+  assert.deepEqual((await call('GET', '/logs?date=2026-12-02')).json.ends, before);
   assert.equal((await call('GET', '/logs?date=2026-11-29')).json.ends[0], at(1));
   assert.equal((await call('PUT', '/logs/times', { date: day, hour: 0, end: at(0) })).json.error, 'bad_time');
-  assert.equal((await call('PUT', '/logs/times', { date: day, reset: true })).json.ends[0], at(1));
+  // Reset leaves this day's filled slots (12am-2am and the one after it) alone.
+  const kept = slotsFor((await call('GET', `/logs?date=${day}`)).json.ends).slice(0, 2);
+  assert.deepEqual(slotsFor((await call('PUT', '/logs/times', { date: day, reset: true })).json.ends).slice(0, 2), kept);
 });
