@@ -73,10 +73,16 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
     <div className="stack">
       <LogTabs current="log" date={date} />
       <DateBar date={date} onChange={onDate} />
-      <div className="muted">{p(['Har slot par tap karo aur likho us time ka main kaam kya tha. Time bhi wahin badal sakte ho.', 'Tap each slot and note the main thing you did. You can change its time there too.'])} {data ? `${filled} / ${slots.length} ${p(['poore.', 'done.'])}` : ''}</div>
+      <div className="stack-sm" style={{ gap: 6 }}>
+        <div className="spread">
+          <span className="muted">{p(['Slot par tap karke bharo ya time badlo.', 'Tap a slot to fill it or change its time.'])}</span>
+          {data && <span className="small bold" style={{ flex: 'none' }}>{`${filled} / ${slots.length} ${p(['poore', 'done'])}`}</span>}
+        </div>
+        <div className="progress slot-progress" aria-hidden="true"><span style={{ width: `${slots.length ? (filled * 100) / slots.length : 0}%` }} /></div>
+      </div>
       {!!error && !data && <div className="card row"><span className="grow error">{t('errNetwork')}</span><button className="btn" onClick={() => void reload()}>{t('retry')}</button></div>}
       {msg && <div role="alert" className="error">{msg}</div>}
-      <div className="stack-sm">
+      <div className="slot-list">
         {slots.map((slot, i) => (
           <SlotCard key={`${date}-${slot.hour}`} slot={slot} last={i === slots.length - 1} log={byHour.get(slot.hour) ?? EMPTY(slot.hour)} isOpen={open === slot.hour}
             onToggle={() => setOpen(open === slot.hour ? null : slot.hour)} onSave={(patch) => save(slot.hour, patch)}
@@ -159,28 +165,26 @@ function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProp
   };
 
   return (
-    <div className="card" style={{ padding: 0, borderColor: isOpen ? 'var(--ink)' : undefined }}>
-      <button type="button" aria-expanded={isOpen} onClick={onToggle}
-        style={{ width: '100%', minHeight: 56, display: 'flex', alignItems: 'center', gap: 10, border: 0, background: 'transparent', textAlign: 'left', padding: '8px 12px' }}>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>
-            {rangeName(slot.start, slot.end)}
-            <span style={{ color: filled ? 'var(--blue)' : undefined }}> · {durationName(slot.end - slot.start, lang)}</span>
-          </span>
-          <span style={{ display: 'block', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: log.task ? 'var(--ink)' : 'var(--muted)' }}>
-            {log.task || p(['Khaali', 'Empty'])}
-          </span>
+    <div className={`slot${filled ? ' slot-filled' : ''}${isOpen ? ' slot-open' : ''}`}>
+      <button type="button" className="slot-head" aria-expanded={isOpen} onClick={onToggle}>
+        {/* The stripe takes the matrix colour once both questions are answered. */}
+        <span className="slot-stripe" aria-hidden="true" style={{ background: q?.bg ?? (filled ? 'var(--green)' : undefined) }} />
+        <span className="slot-time">
+          <span className="slot-range">{rangeName(slot.start, slot.end)}</span>
+          <span className="slot-duration">{durationName(slot.end - slot.start, lang)}</span>
         </span>
-        <span className="tag" style={{ flex: 'none', background: q?.bg ?? '#f1eee6', color: q?.fg ?? 'var(--ink)' }}>{q ? p(q.name) : p(['+ Bharo', '+ Add'])}</span>
+        <span className="slot-task">{log.task || p(['Khaali', 'Empty'])}</span>
+        {q ? <span className="tag slot-tag" style={{ background: q.bg, color: q.fg }}>{p(q.name)}</span>
+          : <span className="slot-add" aria-hidden="true">{isOpen ? '−' : '+'}</span>}
       </button>
       {isOpen && (
-        <div className="stack-sm" style={{ padding: '0 12px 12px' }}>
+        <div className="slot-body">
           {!last && <EndTime slot={slot} onEnd={onEnd} />}
           <input className="input" maxLength={120} placeholder={p(['Is time mein kya kiya?', 'What did you do in this slot?'])} aria-label={p(['Task', 'Task'])}
             value={task} onChange={(e) => type(e.target.value)} onBlur={flush} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
           {GROUPS.map((g) => (
-            <div key={g.field}>
-              <div className="small bold" style={{ marginBottom: 4 }}>{p(g.title)}</div>
+            <div key={g.field} className="slot-group">
+              <div className="slot-label">{p(g.title)}</div>
               <div className="chip-row">
                 {g.options.map(([label, value]) => {
                   const on = log[g.field] === value;
@@ -212,8 +216,8 @@ function EndTime({ slot, onEnd }: { slot: Slot; onEnd: (end: number) => Promise<
   const end = parseClock(value, slot.start);
 
   return (
-    <div className="stack-sm" style={{ gap: 4 }}>
-      <label className="small bold" htmlFor={`end-${slot.hour}`}>
+    <div className="slot-endtime">
+      <label className="slot-label" htmlFor={`end-${slot.hour}`}>
         {p([`Time: ${timeName(slot.start)} se kab tak?`, `Time: from ${timeName(slot.start)} until?`])}
       </label>
       <div className="row">
