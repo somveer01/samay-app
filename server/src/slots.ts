@@ -81,6 +81,14 @@ export function timeName(at: number): string {
 
 export const rangeName = (start: number, end: number) => `${timeName(start)}-${timeName(end)}`;
 
+/** 150 → '2 ghante 30 min' / '2 hr 30 min'; 60 → '1 ghanta'; 45 → '45 min'. */
+export function durationName(minutes: number, lang: 'hi' | 'en'): string {
+  const h = Math.floor(minutes / 60);
+  const min = minutes % 60;
+  const hours = lang === 'en' ? `${h} hr` : `${h} ${h === 1 ? 'ghanta' : 'ghante'}`;
+  return [h ? hours : '', min || !h ? `${min} min` : ''].filter(Boolean).join(' ');
+}
+
 /** Longest stretch after joining intervals that touch or overlap. Ties keep the earliest. */
 export function longestSpan(intervals: [number, number][]): [number, number] | null {
   let best: [number, number] | null = null;

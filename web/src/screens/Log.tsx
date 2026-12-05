@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { defaultEnds, parseClock, rangeName, slotsFor, timeName, toClock, type Slot } from '../../../server/src/slots.ts';
+import { defaultEnds, durationName, parseClock, rangeName, slotsFor, timeName, toClock, type Slot } from '../../../server/src/slots.ts';
 import { api, ApiError } from '../api.ts';
 import { DateBar, LogTabs } from '../components/DateBar.tsx';
 import { quadrant } from '../content/quadrant.ts';
@@ -104,7 +104,7 @@ interface SlotProps {
 }
 
 function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProps) {
-  const { p } = useSession();
+  const { p, lang } = useSession();
   const { confirm, toast } = useFeedback();
   const [task, setTask] = useState(log.task);
   // Keep what is being typed (trailing spaces too) unless the saved text really differs.
@@ -163,7 +163,10 @@ function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProp
       <button type="button" aria-expanded={isOpen} onClick={onToggle}
         style={{ width: '100%', minHeight: 56, display: 'flex', alignItems: 'center', gap: 10, border: 0, background: 'transparent', textAlign: 'left', padding: '8px 12px' }}>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{rangeName(slot.start, slot.end)}</span>
+          <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>
+            {rangeName(slot.start, slot.end)}
+            <span style={{ color: filled ? 'var(--blue)' : undefined }}> · {durationName(slot.end - slot.start, lang)}</span>
+          </span>
           <span style={{ display: 'block', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: log.task ? 'var(--ink)' : 'var(--muted)' }}>
             {log.task || p(['Khaali', 'Empty'])}
           </span>

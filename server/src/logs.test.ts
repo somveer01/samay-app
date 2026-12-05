@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defaultEnds, fromFourAm, longestSpan, parseClock, rangeName, scheduleOn, setSlotEnd, slotsFor } from './slots.ts';
+import { defaultEnds, durationName, fromFourAm, longestSpan, parseClock, rangeName, scheduleOn, setSlotEnd, slotsFor } from './slots.ts';
 import { testApp } from './test-helpers.ts';
 
 const day = '2026-11-30';
 const at = (h: number, m = 0) => h * 60 + m;
+
+test('durationName shows hours and minutes', () => {
+  assert.equal(durationName(150, 'hi'), '2 ghante 30 min');
+  assert.equal(durationName(60, 'hi'), '1 ghanta');
+  assert.equal(durationName(45, 'hi'), '45 min');
+  assert.equal(durationName(150, 'en'), '2 hr 30 min');
+});
 
 test('longestSpan joins touching intervals and picks the longest', () => {
   assert.deepEqual(longestSpan([]), null);
