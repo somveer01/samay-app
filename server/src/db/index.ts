@@ -5,7 +5,7 @@ import { fromFourAm } from '../slots.ts';
 
 export type Db = DatabaseSync;
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });

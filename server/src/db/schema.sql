@@ -100,6 +100,15 @@ CREATE TABLE IF NOT EXISTS ideal_dist (
   PRIMARY KEY (user_id, category)
 );
 
+-- The weekly schedule as saved by the app: goal names, blocks per day and ideal percentages.
+-- A NULL column follows the role's defaults. Replaces week_plan and ideal_dist.
+CREATE TABLE IF NOT EXISTS week_config (
+  user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  cats    TEXT,
+  plan    TEXT,
+  ideal   TEXT
+);
+
 -- Activity 5: procrastination questions.
 CREATE TABLE IF NOT EXISTS quiz_answers (
   user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,

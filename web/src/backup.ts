@@ -74,8 +74,9 @@ export function readBackup(text: string): Store | null {
     lists(d.logs) && Object.values(d.logs).every(objects) &&
     lists(d.slotEnds) && Object.values(d.slotEnds).every((e) => e.length === 24 && e.every(Number.isInteger)) && lists(d.energy) && lists(d.techniques) &&
     Array.isArray(d.lessons) && isObject(d.quiz) && isObject(d.settings) && isObject(d.goals) &&
-    (d.plan === null || (Array.isArray(d.plan) && d.plan.length === 7 && d.plan.every((x) => Array.isArray(x) && x.length === 8))) &&
-    (d.ideal === null || (Array.isArray(d.ideal) && d.ideal.length === 9));
+    (d.cats === null || (Array.isArray(d.cats) && d.cats.every((x) => typeof x === 'string'))) &&
+    (d.plan === null || (Array.isArray(d.plan) && d.plan.length === 7 && d.plan.every((x) => Array.isArray(x) && x.length > 0 && x.every((b) => isObject(b) && Number.isInteger(b.end) && Number.isInteger(b.cat))))) &&
+    (d.ideal === null || (Array.isArray(d.ideal) && d.ideal.every(Number.isInteger)));
   return ok ? d : null;
 }
 

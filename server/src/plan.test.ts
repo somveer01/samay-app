@@ -17,29 +17,74 @@ test('SMART goals merge per field and stay separate per kind', async () => {
   assert.equal((await call('PUT', '/goals/primary', { zzz: 'x' })).status, 400);
 });
 
+const cats = (day: { cat: number }[]) => day.map((x) => x.cat);
+
 test('weekly plan follows the role until edited, then stays', async () => {
   const { call, login } = testApp();
   await login('w@example.com', 'student');
   const first = (await call('GET', '/week')).json;
-  assert.deepEqual(first.plan[0], [7, 0, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(cats(first.plan[0]), [7, 0, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(first.plan[0].map((x: { end: number }) => x.end), [360, 480, 840, 960, 1080, 1200, 1320, 1440]);
+  assert.equal(first.cats, null);
   assert.equal(first.ideal.reduce((a: number, b: number) => a + b, 0), 100);
 
   // Untouched week switches with the role.
   await call('PATCH', '/me', { role: 'pro' });
-  assert.deepEqual((await call('GET', '/week')).json.plan[0], [7, 0, 2, 3, 2, 5, 6, 7]);
+  assert.deepEqual(cats((await call('GET', '/week')).json.plan[0]), [7, 0, 2, 3, 2, 5, 6, 7]);
 
   // After an edit the whole week is saved and no longer follows the role.
-  const edited = (await call('PUT', '/week/plan', { day: 0, slot: 2, category: 1 })).json;
-  assert.deepEqual(edited.plan[0], [7, 0, 1, 3, 2, 5, 6, 7]);
+  const blocks = first.plan[0].map((x: { end: number; cat: number }, i: number) => (i === 2 ? { ...x, cat: 1 } : x));
+  const edited = (await call('PUT', '/week/day', { day: 0, blocks })).json;
+  assert.deepEqual(cats(edited.plan[0]), [7, 0, 1, 3, 4, 5, 6, 7]);
   assert.equal(edited.customized.plan, true);
   await call('PATCH', '/me', { role: 'student' });
-  assert.deepEqual((await call('GET', '/week')).json.plan[0], [7, 0, 1, 3, 2, 5, 6, 7]);
+  assert.deepEqual(cats((await call('GET', '/week')).json.plan[0]), [7, 0, 1, 3, 4, 5, 6, 7]);
 
-  const ideal = (await call('PUT', '/week/ideal', { category: 8, pct: 10 })).json.ideal;
-  assert.equal(ideal[8], 10);
+  assert.equal((await call('PUT', '/week/ideal', { category: 8, pct: 10 })).json.ideal[8], 10);
+  assert.equal((await call('PUT', '/week/ideal', { category: 9, pct: 10 })).status, 400);
   const reset = (await call('POST', '/week/reset')).json;
-  assert.deepEqual(reset.plan[0], [7, 0, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(cats(reset.plan[0]), [7, 0, 2, 3, 4, 5, 6, 7]);
   assert.equal(reset.customized.plan, false);
+});
+
+test('weekly goals can be added, renamed and removed; blocks keep their goal', async () => {
+  const { call, login } = testApp();
+  await login('g@example.com', 'student');
+  const names = ['Wellness', 'Goals', 'School / College', 'Assignments', 'Personal Projects', 'Ghar ke kaam', 'Social', 'Neend', 'Other'];
+  const keep = names.map((name, from) => ({ from, name }));
+  // Rename "Goals", drop "Other" and add a new goal.
+  const list = [...keep.slice(0, 8).map((x) => (x.from === 1 ? { ...x, name: 'Gym' } : x)), { from: null, name: 'Guitar' }];
+  const next = (await call('PUT', '/week/goals', { goals: list })).json;
+  assert.deepEqual(next.cats, ['Wellness', 'Gym', 'School / College', 'Assignments', 'Personal Projects', 'Ghar ke kaam', 'Social', 'Neend', 'Guitar']);
+  assert.equal(next.ideal.length, 9);
+  assert.equal(next.ideal[8], 0);
+  assert.equal(next.customized.goals, true);
+  // The weekend's 'Goals' blocks (1) are now 'Gym'; nothing used 'Other' except none, so goals stay.
+  assert.deepEqual(cats(next.plan[5]), [7, 0, 1, 4, 6, 5, 6, 7]);
+
+  // Removing a goal leaves its blocks without one.
+  const without = (await call('PUT', '/week/goals', { goals: list.filter((x) => x.from !== 7).map((x, i) => ({ from: x.from === null ? null : next.cats.indexOf(x.name), name: x.name })) })).json;
+  assert.equal(without.cats.length, 8);
+  assert.deepEqual(cats(without.plan[0]), [-1, 0, 2, 3, 4, 5, 6, -1]);
+
+  assert.equal((await call('PUT', '/week/goals', { goals: [] })).status, 400);
+  assert.equal((await call('PUT', '/week/goals', { goals: [{ from: 0, name: '  ' }] })).status, 400);
+  assert.equal((await call('PUT', '/week/goals', { goals: [{ from: 0, name: 'a' }, { from: 0, name: 'b' }] })).status, 400);
+  assert.equal((await call('PUT', '/week/ideal', { category: 8, pct: 5 })).status, 400);
+});
+
+test('weekly day times must run 12am to 12am, and a day can be copied', async () => {
+  const { call, login } = testApp();
+  await login('t@example.com', 'student');
+  const good = [{ end: 450, cat: 7 }, { end: 1440, cat: 0 }];
+  const done = (await call('PUT', '/week/day', { day: 2, blocks: good, copyTo: [3, 4] })).json;
+  assert.deepEqual(done.plan[2], good);
+  assert.deepEqual(done.plan[4], good);
+  assert.equal(done.plan[1].length, 8);
+  for (const blocks of [[{ end: 1000, cat: 0 }], [{ end: 700, cat: 0 }, { end: 702, cat: 0 }, { end: 1440, cat: 0 }], [{ end: 1440, cat: 12 }], []]) {
+    assert.equal((await call('PUT', '/week/day', { day: 0, blocks })).status, 400);
+  }
+  assert.equal((await call('PUT', '/week/day', { day: 7, blocks: good })).status, 400);
 });
 
 test('quiz, energy, lessons and techniques round-trip', async () => {

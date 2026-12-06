@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../auth/session.ts';
 import type { Db } from '../db/index.ts';
-import { IDEAL, defaultPlan } from '../week-defaults.ts';
+import { emptyWeek, weekChange, weekView, type Role, type WeekAction, type WeekState } from '../week.ts';
+import { IDEAL, defaultWeek } from '../week-defaults.ts';
 import { bad, ctx, dateSchema, queryDate, readJson } from './util.ts';
 
 // ---------- SMART goals (Activities 3 and 10) ----------
@@ -40,14 +41,36 @@ export function goalRoutes() {
 
 // ---------- Weekly schedule (Activity 10) ----------
 
-function readWeek(db: Db, uid: number, role: 'student' | 'pro') {
+type WeekRow = { cats: string | null; plan: string | null; ideal: string | null };
+
+function readState(db: Db, uid: number, role: Role): WeekState {
+  const row = db.prepare('SELECT cats, plan, ideal FROM week_config WHERE user_id = ?').get(uid) as WeekRow | undefined;
+  if (row) {
+    const parse = <T>(text: string | null) => (text === null ? null : (JSON.parse(text) as T));
+    return { cats: parse(row.cats), plan: parse(row.plan), ideal: parse(row.ideal) };
+  }
+  // Saved by an earlier version: a goal per fixed block, and a percentage per goal.
   const planRows = db.prepare('SELECT day, slot, category FROM week_plan WHERE user_id = ?').all(uid) as { day: number; slot: number; category: number }[];
   const idealRows = db.prepare('SELECT category, pct FROM ideal_dist WHERE user_id = ?').all(uid) as { category: number; pct: number }[];
-  const plan = defaultPlan(role);
-  for (const x of planRows) plan[x.day][x.slot] = x.category;
-  const ideal = IDEAL[role].slice();
-  for (const x of idealRows) ideal[x.category] = x.pct;
-  return { plan, ideal, customized: { plan: planRows.length > 0, ideal: idealRows.length > 0 } };
+  const state = emptyWeek();
+  if (planRows.length) {
+    state.plan = defaultWeek(role);
+    for (const x of planRows) state.plan[x.day][x.slot].cat = x.category;
+  }
+  if (idealRows.length) {
+    state.ideal = IDEAL[role].slice();
+    for (const x of idealRows) state.ideal[x.category] = x.pct;
+  }
+  return state;
+}
+
+function writeState(db: Db, uid: number, s: WeekState) {
+  const json = (v: unknown) => (v === null ? null : JSON.stringify(v));
+  db.prepare('INSERT INTO week_config (user_id, cats, plan, ideal) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET cats = excluded.cats, plan = excluded.plan, ideal = excluded.ideal')
+    .run(uid, json(s.cats), json(s.plan), json(s.ideal));
+  // The old tables are no longer read once this row exists.
+  db.prepare('DELETE FROM week_plan WHERE user_id = ?').run(uid);
+  db.prepare('DELETE FROM ideal_dist WHERE user_id = ?').run(uid);
 }
 
 export function weekRoutes() {
@@ -55,42 +78,24 @@ export function weekRoutes() {
 
   r.get('/', (c) => {
     const { db, uid, user } = ctx(c);
-    return c.json(readWeek(db, uid, user.role));
+    return c.json(weekView(readState(db, uid, user.role), user.role));
   });
 
-  // The first edit stores the whole current week, so later role switches don't move it.
-  r.put('/plan', async (c) => {
-    const body = await readJson(c, z.object({ day: z.number().int().min(0).max(6), slot: z.number().int().min(0).max(7), category: z.number().int().min(0).max(8) }));
-    if (!body) return bad(c);
-    const { db, uid, user } = ctx(c);
-    const { plan } = readWeek(db, uid, user.role);
-    plan[body.day][body.slot] = body.category;
-    const ins = db.prepare('INSERT INTO week_plan (user_id, day, slot, category) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, day, slot) DO UPDATE SET category = excluded.category');
-    db.exec('BEGIN');
-    plan.forEach((slots, d) => slots.forEach((cat, s) => ins.run(uid, d, s, cat)));
-    db.exec('COMMIT');
-    return c.json(readWeek(db, uid, user.role));
-  });
-
-  r.put('/ideal', async (c) => {
-    const body = await readJson(c, z.object({ category: z.number().int().min(0).max(8), pct: z.number().int().min(0).max(100) }));
-    if (!body) return bad(c);
-    const { db, uid, user } = ctx(c);
-    const { ideal } = readWeek(db, uid, user.role);
-    ideal[body.category] = body.pct;
-    const ins = db.prepare('INSERT INTO ideal_dist (user_id, category, pct) VALUES (?, ?, ?) ON CONFLICT (user_id, category) DO UPDATE SET pct = excluded.pct');
-    db.exec('BEGIN');
-    ideal.forEach((pct, cat) => ins.run(uid, cat, pct));
-    db.exec('COMMIT');
-    return c.json(readWeek(db, uid, user.role));
-  });
-
-  r.post('/reset', (c) => {
-    const { db, uid, user } = ctx(c);
-    db.prepare('DELETE FROM week_plan WHERE user_id = ?').run(uid);
-    db.prepare('DELETE FROM ideal_dist WHERE user_id = ?').run(uid);
-    return c.json(readWeek(db, uid, user.role));
-  });
+  // Every change stores the whole week, so later role switches don't move it.
+  const change = (action: WeekAction, route: 'put' | 'post', path: string) =>
+    r[route](path, async (c) => {
+      const body = action === 'reset' ? {} : await readJson(c, z.record(z.string(), z.unknown()));
+      if (!body) return bad(c);
+      const { db, uid, user } = ctx(c);
+      const result = weekChange(readState(db, uid, user.role), user.role, action, body);
+      if ('error' in result) return bad(c, result.error);
+      writeState(db, uid, result);
+      return c.json(weekView(result, user.role));
+    });
+  change('day', 'put', '/day');
+  change('goals', 'put', '/goals');
+  change('ideal', 'put', '/ideal');
+  change('reset', 'post', '/reset');
 
   return r;
 }

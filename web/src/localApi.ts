@@ -3,7 +3,7 @@
 import { weekProgress, type DaySource } from '../../server/src/progress.ts';
 import { dayReport, peakIntervals, type HourLog } from '../../server/src/report.ts';
 import { daysToPin, defaultEnds, fromFourAm, longestSpan, resetEmpty, scheduleOn, setSlotEnd } from '../../server/src/slots.ts';
-import { IDEAL, defaultPlan } from '../../server/src/week-defaults.ts';
+import { upgradePlan, weekChange, weekView, type Block, type WeekAction } from '../../server/src/week.ts';
 import { ApiError, type User } from './api.ts';
 import { shiftDate } from './format.ts';
 
@@ -22,7 +22,9 @@ export interface Store {
   sessions: { date: string; minutes: number }[];
   settings: { socialLimit: number; pomodoroMode: 'classic' | 'long' | null };
   goals: { primary: Goal | null; balance: Goal | null };
-  plan: number[][] | null;
+  /** Goal names, once edited. */
+  cats: string[] | null;
+  plan: Block[][] | null;
   ideal: number[] | null;
   quiz: Record<string, 'Y' | 'N'>;
   energy: Record<string, string[]>;
@@ -36,7 +38,7 @@ export const empty = (): Store => ({
   user: { id: 1, email: '', name: '', role: 'student', lang: 'hi', onboarded: false },
   nextId: 1, tasks: [], logs: {}, slotEnds: {}, thoughts: [], sessions: [],
   settings: { socialLimit: 45, pomodoroMode: null },
-  goals: { primary: null, balance: null }, plan: null, ideal: null,
+  goals: { primary: null, balance: null }, cats: null, plan: null, ideal: null,
   quiz: {}, energy: {}, lessons: [], techniques: {}
 });
 
@@ -54,6 +56,8 @@ function moveNightRows(logs: Record<string, HourLog[]>): Record<string, HourLog[
 export function upgrade(data: Partial<Store> & { times?: Record<string, number[]> }): Store {
   const { times, ...rest } = data;
   const store = { ...empty(), ...rest };
+  // Weeks saved as a goal per fixed block get times.
+  store.plan = upgradePlan(store.plan);
   // Only data from the 4 am versions lacks slotEnds, so this runs once.
   if (rest.slotEnds) return store;
   store.logs = moveNightRows(store.logs);
@@ -86,11 +90,7 @@ const within = (date: string, end: string, days: number) => date <= end && date 
 
 const toggleIn = <T,>(list: T[], item: T, on: boolean) => (on ? [...new Set([...list, item])] : list.filter((x) => x !== item));
 
-const week = (s: Store) => ({
-  plan: s.plan ?? defaultPlan(s.user.role),
-  ideal: s.ideal ?? IDEAL[s.user.role].slice(),
-  customized: { plan: !!s.plan, ideal: !!s.ideal }
-});
+const week = (s: Store) => weekView({ cats: s.cats, plan: s.plan, ideal: s.ideal }, s.user.role);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function handle(s: Store, method: string, parts: string[], query: URLSearchParams, b: any): unknown {
@@ -196,18 +196,10 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
     }
 
     case 'week': {
-      if (sub === 'plan') {
-        const plan = week(s).plan.map((d) => d.slice());
-        plan[b.day][b.slot] = b.category;
-        s.plan = plan;
-      } else if (sub === 'ideal') {
-        const ideal = week(s).ideal.slice();
-        ideal[b.category] = b.pct;
-        s.ideal = ideal;
-      } else if (sub === 'reset') {
-        s.plan = null;
-        s.ideal = null;
-      }
+      if (method === 'GET') return week(s);
+      const result = weekChange({ cats: s.cats, plan: s.plan, ideal: s.ideal }, s.user.role, sub as WeekAction, b);
+      if ('error' in result) throw new ApiError(400, { error: result.error });
+      Object.assign(s, result);
       return week(s);
     }
 
