@@ -1,11 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { cleanPlan, compare, MIN_ITEM, NOTE_MAX, TASK_MAX, type ItemResult, type PlanItem } from '../../../server/src/dayplan.ts';
 import { durationName, parseClock, rangeName, toClock } from '../../../server/src/slots.ts';
+import { carryItem, fillTopics, nextTopic, topicFor, topicsOf, type Topic } from '../../../server/src/topics.ts';
 import { goalBlocks, type WeekView } from '../../../server/src/week.ts';
 import { api, today } from '../api.ts';
 import { DateBar, LogTabs } from '../components/DateBar.tsx';
+import { TopicList } from '../components/TopicList.tsx';
 import { DAYS, weekCategories } from '../content/checks.ts';
 import { useFeedback } from '../feedback.tsx';
+import { shiftDate } from '../format.ts';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
 import type { HourLog } from './Log.tsx';
@@ -25,6 +28,8 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
   const plan = useApi<{ date: string; items: PlanItem[] }>(`/plan?date=${date}`);
   const log = useApi<{ hours: HourLog[]; ends: number[] }>(`/logs?date=${date}`);
   const week = useApi<WeekView>('/week').data;
+  const topicData = useApi<{ topics: Topic[] }>('/topics');
+  const topics = topicData.data?.topics ?? [];
   const [editing, setEditing] = useState<number | null>(null);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -72,14 +77,53 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
     }
   };
 
+  const saveTopics = async (next: Topic[]): Promise<boolean> => {
+    try {
+      topicData.setData(await api<{ topics: Topic[] }>('/topics', 'PUT', { topics: next }));
+      return true;
+    } catch {
+      toast(t('saveFailed'));
+      return false;
+    }
+  };
+
+  const finishTopic = async (topic: Topic) => {
+    if (await saveTopics(topics.map((x) => (x === topic ? { ...x, done: date } : x)))) {
+      toast(p([`“${topic.title}” poora hua`, `“${topic.title}” done`]));
+    }
+  };
+
+  /** Copy unfinished work to the next day's plan (today's, for an older day). This day stays as it is. */
+  const carry = async (item: PlanItem) => {
+    const next = shiftDate(date, 1);
+    const target = next < today() ? today() : next;
+    const when = target === today() ? p(['Aaj', 'today']) : p(['Aane wala kal', 'tomorrow']);
+    try {
+      const saved = await api<{ items: PlanItem[] }>(`/plan?date=${target}`);
+      const moved = carryItem(saved.items, item);
+      if (!Array.isArray(moved)) {
+        toast(moved.error === 'exists'
+          ? p([`${when} ke plan mein yeh pehle se hai`, `Already in the plan for ${when}`])
+          : p([`${when} ke plan mein itna khaali time nahi hai`, `No free time for it ${when}`]));
+        return;
+      }
+      await api('/plan', 'PUT', { date: target, items: moved });
+      const at = moved.find((x) => !saved.items.some((y) => y.start === x.start))!;
+      toast(p([`${when} ${rangeName(at.start, at.end)} par jud gaya`, `Added ${when}, ${rangeName(at.start, at.end)}`]));
+      if (target === date) void plan.reload();
+    } catch {
+      toast(t('saveFailed'));
+    }
+  };
+
   /** Adds this weekday's scheduled goals wherever the plan is still free. */
   const fillFromSchedule = async () => {
     if (!items || !week) return;
     const added = goalBlocks(week.plan[weekday])
       .filter((b) => !items.some((x) => x.start < b.end && x.end > b.start))
-      .map((b) => ({ start: b.start, end: b.end, task: goals[b.cat] }));
+      .map((b): PlanItem => ({ start: b.start, end: b.end, task: goals[b.cat] }));
     if (!added.length) { toast(p(['Schedule se jodne ko kuch naya nahi hai', 'Nothing new to add from the schedule'])); return; }
-    if (await save([...items, ...added])) toast(p([`${added.length} cheezein plan mein jud gayi`, `${added.length} added to the plan`]));
+    if (await save([...items, ...fillTopics(added, items, topics)])) toast(p([`${added.length} cheezein plan mein jud gayi`, `${added.length} added to the plan`]));
   };
 
   const submit = async (e: FormEvent) => {
@@ -156,6 +200,11 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
         {(items ?? []).map((item, i) => {
           const r = result?.items[i];
           const v = r && verdict(r);
+          const topic = topicFor(topics, item);
+          const upNext = nextTopic(topics, item.task, items ?? []);
+          const stale = !!topic?.done && topic.done < date;
+          const unfinished = date <= today() && !topic?.done && !!r && (!!topic || r.done < item.end - item.start);
+          const pickTopic = (title: string) => void save(items!.map((x, k) => (k === i ? { ...x, note: title } : x)));
           return (
             <div key={`${item.start}-${item.task}`} className="card card-tight stack-sm" style={{ gap: 4 }}>
               <div className="row">
@@ -167,14 +216,22 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
                 <button type="button" className="icon-btn" aria-label={`${item.task}: ${p(['badlo', 'edit'])}`} onClick={() => edit(i)}>✎</button>
                 <button type="button" className="icon-btn" aria-label={`${item.task}: ${p(['hatao', 'remove'])}`} onClick={() => void remove(i)}>×</button>
               </div>
-              {item.note
-                ? <div className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.note}</div>
-                : date >= today() && <button type="button" className="small bold" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '6px 0', color: 'var(--blue)' }} onClick={() => addNote(i)}>{p(['+ Exactly kya karoge, likho', '+ Add what exactly you’ll do'])}</button>}
+              {item.note && <div className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.note}</div>}
+              {!item.note && date >= today() && upNext && <button type="button" className="link-btn" onClick={() => pickTopic(upNext.title)}>{p(['+ Agla topic: ', '+ Next topic: '])}{upNext.title}</button>}
+              {!item.note && date >= today() && <button type="button" className="link-btn" onClick={() => addNote(i)}>{p(['+ Exactly kya karoge, likho', '+ Add what exactly you’ll do'])}</button>}
+              {topic?.done && <div className="small bold" style={{ color: 'var(--green)' }}>{stale ? p(['✓ Yeh topic pehle hi ho chuka hai', '✓ This topic was already done']) : p(['✓ Topic poora', '✓ Topic done'])}</div>}
+              {stale && date >= today() && upNext && <button type="button" className="link-btn" onClick={() => pickTopic(upNext.title)}>{p(['Agla topic lagao: ', 'Use the next topic: '])}{upNext.title}</button>}
               {r && v && (
                 <>
                   <div className="small bold" style={{ color: v.color }}>{v.text}{r.done > 0 && r.onTime < r.done ? p([` · tay time par ${hm(r.onTime)}`, ` · ${hm(r.onTime)} at the planned time`]) : ''}</div>
                   {r.during.length > 0 && <div className="small muted">{p(['Is time par aapne:', 'In this time you did:'])} {r.during.map((d) => `${d.task} ${hm(d.minutes)}`).join(', ')}</div>}
                 </>
+              )}
+              {(unfinished || (topic && !topic.done && date <= today())) && (
+                <div className="chip-row">
+                  {topic && !topic.done && <button type="button" className="chip" onClick={() => void finishTopic(topic)}>{p(['✓ Topic ho gaya', '✓ Topic done'])}</button>}
+                  {unfinished && <button type="button" className="chip" onClick={() => void carry(item)}>{date === today() ? p(['Kal par le jao →', 'Move to tomorrow →']) : date === today(-1) ? p(['Aaj par le jao →', 'Move to today →']) : p(['Aaj ke plan mein lao →', 'Bring to today →'])}</button>}
+                </div>
               )}
             </div>
           );
@@ -199,6 +256,14 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
             <input className="input" list="plan-goals" maxLength={TASK_MAX} value={task} placeholder={p(['Jaise: Azure', 'e.g. Azure'])} aria-label={p(['Plan ka kaam', 'Planned task'])} onChange={(e) => { setTask(e.target.value); setError(''); }} />
           </label>
           <datalist id="plan-goals">{goals.map((g) => <option key={g} value={g} />)}</datalist>
+          {topicsOf(topics, task).some((x) => !x.done) && (
+            <div className="stack-sm" style={{ gap: 0 }}>
+              <div className="small muted">{p(['Bache hue topics (dabakar chuno)', 'Topics left (tap to pick)'])}</div>
+              {topicsOf(topics, task).filter((x) => !x.done).slice(0, 5).map((x) => (
+                <button key={x.title} type="button" className="link-btn" aria-pressed={note === x.title} onClick={() => setNote(x.title)}>{note === x.title ? '● ' : '○ '}{x.title}</button>
+              ))}
+            </div>
+          )}
           <label className="small bold">{p(['Exactly kya karoge? (zaroori nahi)', 'What exactly will you do? (optional)'])}
             <textarea id="plan-note" className="input" rows={3} maxLength={NOTE_MAX} style={{ padding: '10px 14px', resize: 'vertical' }} value={note}
               placeholder={p(['Jaise: Virtual Network ka chapter padhna aur 10 sawaal karna', 'e.g. Read the Virtual Network chapter and solve 10 questions'])} onChange={(e) => { setNote(e.target.value); setError(''); }} />
@@ -208,6 +273,7 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
           {editing !== null && <button type="button" className="btn" onClick={clear}>{p(['Rehne do', 'Cancel'])}</button>}
         </form>
       )}
+      {topicData.data && <TopicList topics={topics} onSave={saveTopics} />}
       <div className="muted small">{p(['Log ka kaam tab gina jaata hai jab uska naam ya chuna hua goal plan se mile. Slot mein "Plan: …" button sabse aasaan hai.', 'Logged work counts when its name or chosen goal matches the plan. The "Plan: …" button in a slot is the easiest way.'])}</div>
     </div>
   );

@@ -163,3 +163,9 @@ CREATE TABLE IF NOT EXISTS settings (
   social_limit   INTEGER NOT NULL DEFAULT 45 CHECK (social_limit BETWEEN 0 AND 600),
   pomodoro_mode  TEXT CHECK (pomodoro_mode IN ('classic', 'long'))
 );
+
+-- Topics to get through under each goal: a JSON list of {goal, title, done?}.
+CREATE TABLE IF NOT EXISTS topic_lists (
+  user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  items   TEXT NOT NULL
+);

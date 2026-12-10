@@ -4,6 +4,7 @@ import { cleanPlan, renameItems, type PlanItem } from '../../server/src/dayplan.
 import { weekProgress, type DaySource } from '../../server/src/progress.ts';
 import { dayReport, peakIntervals, type HourLog } from '../../server/src/report.ts';
 import { daysToPin, defaultEnds, fromFourAm, longestSpan, resetEmpty, scheduleOn, setSlotEnd } from '../../server/src/slots.ts';
+import { cleanTopics, renameTopics, type Topic } from '../../server/src/topics.ts';
 import { goalMoves, goalRenames, upgradePlan, weekChange, weekView, type Block, type WeekAction } from '../../server/src/week.ts';
 import { ApiError, type User } from './api.ts';
 import { shiftDate } from './format.ts';
@@ -25,6 +26,8 @@ export interface Store {
   goals: { primary: Goal | null; balance: Goal | null };
   /** What was planned for each day. */
   dayPlans: Record<string, PlanItem[]>;
+  /** Topics to get through under each goal. */
+  topics: Topic[];
   /** Goal names, once edited. */
   cats: string[] | null;
   plan: Block[][] | null;
@@ -41,7 +44,7 @@ export const empty = (): Store => ({
   user: { id: 1, email: '', name: '', role: 'student', lang: 'hi', onboarded: false },
   nextId: 1, tasks: [], logs: {}, slotEnds: {}, thoughts: [], sessions: [],
   settings: { socialLimit: 45, pomodoroMode: null },
-  goals: { primary: null, balance: null }, dayPlans: {}, cats: null, plan: null, ideal: null,
+  goals: { primary: null, balance: null }, dayPlans: {}, topics: [], cats: null, plan: null, ideal: null,
   quiz: {}, energy: {}, lessons: [], techniques: {}
 });
 
@@ -206,6 +209,14 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
       return { date: b.date, items };
     }
 
+    case 'topics': {
+      if (method === 'GET') return { topics: s.topics };
+      const topics = cleanTopics(b.topics);
+      if (!Array.isArray(topics)) throw new ApiError(400, { error: topics.error });
+      s.topics = topics;
+      return { topics };
+    }
+
     case 'week': {
       if (method === 'GET') return week(s);
       const before = { cats: s.cats, plan: s.plan, ideal: s.ideal };
@@ -213,7 +224,10 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
       if ('error' in result) throw new ApiError(400, { error: result.error });
       Object.assign(s, result);
       const renames = goalRenames(before, sub as WeekAction, b);
-      if (renames.length) for (const [d, items] of Object.entries(s.dayPlans)) s.dayPlans[d] = renameItems(items, renames);
+      if (renames.length) {
+        for (const [d, items] of Object.entries(s.dayPlans)) s.dayPlans[d] = renameItems(items, renames);
+        s.topics = renameTopics(s.topics, renames);
+      }
       const move = goalMoves(before, sub as WeekAction, b);
       if (move) {
         for (const [d, rows] of Object.entries(s.logs)) {

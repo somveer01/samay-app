@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AppEnv } from '../auth/session.ts';
 import type { Db } from '../db/index.ts';
 import { cleanPlan, renameItems, type PlanItem } from '../dayplan.ts';
+import { cleanTopics, renameTopics, type Topic } from '../topics.ts';
 import { emptyWeek, goalMoves, goalRenames, weekChange, weekView, type Role, type WeekAction, type WeekState } from '../week.ts';
 import { IDEAL, defaultWeek } from '../week-defaults.ts';
 import { bad, ctx, dateSchema, queryDate, readJson } from './util.ts';
@@ -67,6 +68,39 @@ export function dayPlanRoutes() {
     if (items.length) db.prepare('INSERT INTO day_plans (user_id, date, items) VALUES (?, ?, ?) ON CONFLICT (user_id, date) DO UPDATE SET items = excluded.items').run(uid, body.date, JSON.stringify(items));
     else db.prepare('DELETE FROM day_plans WHERE user_id = ? AND date = ?').run(uid, body.date);
     return c.json({ date: body.date, items });
+  });
+
+  return r;
+}
+
+// ---------- Topics under each goal ----------
+
+function readTopics(db: Db, uid: number): Topic[] {
+  const row = db.prepare('SELECT items FROM topic_lists WHERE user_id = ?').get(uid) as { items: string } | undefined;
+  return row ? (JSON.parse(row.items) as Topic[]) : [];
+}
+
+function writeTopics(db: Db, uid: number, topics: Topic[]) {
+  db.prepare('INSERT INTO topic_lists (user_id, items) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET items = excluded.items').run(uid, JSON.stringify(topics));
+}
+
+export function topicRoutes() {
+  const r = new Hono<AppEnv>();
+
+  r.get('/', (c) => {
+    const { db, uid } = ctx(c);
+    return c.json({ topics: readTopics(db, uid) });
+  });
+
+  /** Replaces the whole list. */
+  r.put('/', async (c) => {
+    const body = await readJson(c, z.object({ topics: z.array(z.unknown()) }).strict());
+    if (!body) return bad(c);
+    const topics = cleanTopics(body.topics);
+    if (!Array.isArray(topics)) return bad(c, topics.error);
+    const { db, uid } = ctx(c);
+    writeTopics(db, uid, topics);
+    return c.json({ topics });
   });
 
   return r;
@@ -141,7 +175,10 @@ export function weekRoutes() {
       const move = goalMoves(before, action, body);
       if (move) moveLoggedGoals(db, uid, move);
       const renames = goalRenames(before, action, body);
-      if (renames.length) renamePlans(db, uid, renames);
+      if (renames.length) {
+        renamePlans(db, uid, renames);
+        writeTopics(db, uid, renameTopics(readTopics(db, uid), renames));
+      }
       return c.json(weekView(result, user.role));
     });
   change('day', 'put', '/day');

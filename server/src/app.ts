@@ -8,7 +8,7 @@ import { authRoutes } from './routes/auth.ts';
 import { focusRoutes, settingsRoutes, thoughtRoutes } from './routes/focus.ts';
 import { logRoutes, reportRoutes } from './routes/logs.ts';
 import { meRoutes } from './routes/me.ts';
-import { checkRoutes, goalRoutes, weekRoutes, dayPlanRoutes } from './routes/plan.ts';
+import { checkRoutes, goalRoutes, weekRoutes, dayPlanRoutes, topicRoutes } from './routes/plan.ts';
 import { taskRoutes } from './routes/tasks.ts';
 
 export interface Deps {
@@ -38,6 +38,7 @@ export function createApp(deps: Deps) {
     ['/goals', goalRoutes()],
     ['/week', weekRoutes()],
     ['/plan', dayPlanRoutes()],
+    ['/topics', topicRoutes()],
     ['/checks', checkRoutes()]
   ];
   const auth = requireUser(db);

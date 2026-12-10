@@ -1,5 +1,6 @@
 // Keeping on-device data safe (GitHub Pages build): ask the browser never to evict it, and
 // let the user keep a backup file outside the browser, which survives uninstall or a new phone.
+import { cleanTopics } from '../../server/src/topics.ts';
 import { today } from './api.ts';
 import { KEY, load, upgrade, type Store } from './localApi.ts';
 
@@ -25,7 +26,7 @@ const markBackup = () => localStorage.setItem(LAST_BACKUP, String(Date.now()));
 /** True when there is something to lose and no backup for a week. */
 export function backupDue(now = Date.now()): boolean {
   const s = load();
-  const hasData = s.tasks.length > 0 || Object.keys(s.logs).length > 0 || s.thoughts.length > 0 || Object.keys(s.dayPlans).length > 0 || !!s.goals.primary || !!s.goals.balance;
+  const hasData = s.tasks.length > 0 || Object.keys(s.logs).length > 0 || s.thoughts.length > 0 || Object.keys(s.dayPlans).length > 0 || s.topics.length > 0 || !!s.goals.primary || !!s.goals.balance;
   const since = lastBackup() ?? (Number(localStorage.getItem(FIRST_USE)) || now);
   return hasData && now - since > REMIND_AFTER;
 }
@@ -74,7 +75,7 @@ export function readBackup(text: string): Store | null {
     lists(d.logs) && Object.values(d.logs).every(objects) &&
     lists(d.slotEnds) && Object.values(d.slotEnds).every((e) => e.length === 24 && e.every(Number.isInteger)) && lists(d.energy) && lists(d.techniques) &&
     Array.isArray(d.lessons) && isObject(d.quiz) && isObject(d.settings) && isObject(d.goals) &&
-    lists(d.dayPlans) && Object.values(d.dayPlans).every(objects) &&
+    lists(d.dayPlans) && Object.values(d.dayPlans).every(objects) && Array.isArray(cleanTopics(d.topics)) &&
     (d.cats === null || (Array.isArray(d.cats) && d.cats.every((x) => typeof x === 'string'))) &&
     (d.plan === null || (Array.isArray(d.plan) && d.plan.length === 7 && d.plan.every((x) => Array.isArray(x) && x.length > 0 && x.every((b) => isObject(b) && Number.isInteger(b.end) && Number.isInteger(b.cat))))) &&
     (d.ideal === null || (Array.isArray(d.ideal) && d.ideal.every(Number.isInteger)));
