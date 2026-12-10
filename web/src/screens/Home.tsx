@@ -149,7 +149,7 @@ export function Home() {
           { href: '#/goals', title: 'SMART Goals', sub: p(['Apna goal likho', 'Write your goal']) },
           { href: '#/quiz', title: p(['Taal-matol?', 'Procrastinating?']), sub: p(['5 sawaal, turant salah', '5 questions, instant tips']) },
           { href: '#/energy', title: 'Energy check', sub: p(['4 tarah ki energy', 'Four kinds of energy']) },
-          { href: '#/week', title: p(['Hafte ka plan', 'Weekly plan']), sub: p(['Asli vs ideal', 'Actual vs ideal']) }
+          { href: '#/week', title: p(['Hafte ka plan', 'Weekly plan']), sub: p(['Schedule vs ideal', 'Schedule vs ideal']) }
         ].map((s) => (
           <a key={s.href} href={s.href} className="card" style={{ minHeight: 72, color: 'var(--ink)', textDecoration: 'none' }}>
             <span className="bold" style={{ display: 'block' }}>{s.title}</span>

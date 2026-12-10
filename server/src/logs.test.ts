@@ -98,7 +98,7 @@ test('logging hours merges fields and clears empty rows', async () => {
   await login();
   assert.equal((await call('PUT', '/logs/9', { date: day, task: 'Lecture' })).status, 200);
   const merged = await call('PUT', '/logs/9', { date: day, urgent: 'Y', important: 'Y', energy: 'High', productivity: 'Productive' });
-  assert.deepEqual(merged.json.hour, { hour: 9, task: 'Lecture', urgent: 'Y', important: 'Y', energy: 'High', productivity: 'Productive' });
+  assert.deepEqual(merged.json.hour, { hour: 9, task: 'Lecture', urgent: 'Y', important: 'Y', energy: 'High', productivity: 'Productive', goal: -1 });
 
   await call('PUT', '/logs/22', { date: day, task: 'temp' });
   assert.equal((await call('PUT', '/logs/22', { date: day, task: '' })).json.hour, null);

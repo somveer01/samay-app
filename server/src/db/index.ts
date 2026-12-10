@@ -5,7 +5,7 @@ import { fromFourAm } from '../slots.ts';
 
 export type Db = DatabaseSync;
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
@@ -35,6 +35,9 @@ export function openDb(path: string): Db {
           update.run(JSON.stringify(fromFourAm(JSON.parse(row.ends) as number[])), row.user_id, row.date);
         }
       }
+      // v6: a logged hour can name the weekly-schedule goal it went to.
+      const columns = db.prepare('PRAGMA table_info(hour_logs)').all() as { name: string }[];
+      if (!columns.some((x) => x.name === 'goal')) db.exec('ALTER TABLE hour_logs ADD COLUMN goal INTEGER NOT NULL DEFAULT -1');
       db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
       db.exec('COMMIT');
     } catch (err) {

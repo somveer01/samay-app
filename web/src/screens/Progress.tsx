@@ -1,8 +1,9 @@
 import { addDays, weekStart, type DayProgress, type Totals, type WeekProgress } from '../../../server/src/progress.ts';
+import { scheduledMinutes, type WeekView } from '../../../server/src/week.ts';
 import { today } from '../api.ts';
 import { LogTabs } from '../components/DateBar.tsx';
 import { Icon } from '../components/Icon.tsx';
-import { DAYS } from '../content/checks.ts';
+import { DAYS, weekCategories } from '../content/checks.ts';
 import { quadrant } from '../content/quadrant.ts';
 import type { Pair } from '../i18n/strings.ts';
 import { useSession } from '../session.tsx';
@@ -35,8 +36,41 @@ const MATRIX: { key: keyof Totals['matrix']; u: boolean; i: boolean }[] = [
   { key: 'NN', u: false, i: false }
 ];
 
+/** What the weekly schedule gives each goal, against what the log says went into it. */
+function GoalProgress({ w, week, names }: { w: WeekProgress; week: WeekView; names: string[] }) {
+  const { p } = useSession();
+  const target = scheduledMinutes(week.plan, [0, 1, 2, 3, 4, 5, 6]);
+  const rows = names.map((name, i) => ({ name, i, goal: target[i] ?? 0, done: w.total.goals[i] ?? 0, before: w.previous.goals[i] ?? 0 }))
+    .filter((r) => r.goal || r.done);
+  // "Behind" is judged on finished days only, and only for goals the log is being used for.
+  const finished = w.days.map((d, i) => ({ d, i })).filter((x) => x.d.date < today());
+  const due = scheduledMinutes(week.plan, finished.map((x) => x.i));
+  const behind = rows.filter((r) => r.done || r.before)
+    .map((r) => { const done = finished.reduce((n, x) => n + (x.d.goals[r.i] ?? 0), 0); return { ...r, due: due[r.i] ?? 0, sofar: done, gap: (due[r.i] ?? 0) - done }; })
+    .sort((a, b) => b.gap - a.gap)[0];
+  return (
+    <div className="card stack-sm">
+      <div className="bold">{p(['Goals: schedule vs asli', 'Goals: schedule vs actual'])}</div>
+      {!Object.keys(w.total.goals).length && <div className="small muted">{p(['Log ke slot mein Goal chuno, tab yahan asli time dikhega.', 'Pick a goal in your log slots to see the actual time here.'])}</div>}
+      {rows.map((r) => (
+        <div key={r.i} style={{ borderTop: '1px solid #efebe2', paddingTop: 6 }}>
+          <div className="spread" style={{ fontSize: 13 }}>
+            <span style={{ fontWeight: 600 }}>{r.name}</span>
+            <span>{hm(r.done)} / {hm(r.goal)}{r.goal ? ` · ${Math.round((r.done * 100) / r.goal)}%` : ''}</span>
+          </div>
+          <div className="progress" style={{ height: 8 }}><span style={{ width: `${r.goal ? Math.min(100, (r.done * 100) / r.goal) : 100}%`, background: 'var(--green)' }} /></div>
+          {r.done !== r.before && <div className={`stat-diff ${r.done > r.before ? 'up' : 'down'}`}>{r.done > r.before ? '▲' : '▼'} {hm(Math.abs(r.done - r.before))}</div>}
+        </div>
+      ))}
+      {behind && behind.gap > 0 && <div className="small bold" style={{ color: 'var(--orange-ink)' }}>{p([`${behind.name} peeche hai: kal tak schedule ${hm(behind.due)}, kiya ${hm(behind.sofar)}.`, `${behind.name} is behind: ${hm(behind.due)} scheduled up to yesterday, ${hm(behind.sofar)} done.`])}</div>}
+      <a href="#/week" className="small bold" style={{ color: 'var(--blue)' }}>{p(['Schedule badlo', 'Edit the schedule'])}</a>
+    </div>
+  );
+}
+
 export function Progress({ date, onDate }: { date: string; onDate: (d: string) => void }) {
-  const { p, t } = useSession();
+  const { p, t, role } = useSession();
+  const week = useApi<WeekView>('/week').data;
   const start = weekStart(date);
   const sunday = addDays(start, 6);
   // A finished week counts in full, the running one up to today.
@@ -91,6 +125,8 @@ export function Progress({ date, onDate }: { date: string; onDate: (d: string) =
           <div className="muted small" style={{ marginTop: -8 }}>
             {thisWeek ? p(['▲▼ pichhle hafte ke inhi dino se tulna.', '▲▼ compared with the same days last week.']) : p(['▲▼ usse pichhle hafte se tulna.', '▲▼ compared with the week before.'])}
           </div>
+
+          {week && <GoalProgress w={w} week={week} names={week.cats ?? weekCategories(role).map((c) => p(c))} />}
 
           <div className="card stack-sm">
             <div className="bold">{p(['Din-wise ghante', 'Hours by day'])}</div>

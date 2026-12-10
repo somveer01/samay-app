@@ -1,10 +1,10 @@
 // Browser-only backend for the GitHub Pages build: the same paths and responses as the
 // server API, with everything saved in this device's localStorage. No account, no email.
-import { cleanPlan, type PlanItem } from '../../server/src/dayplan.ts';
+import { cleanPlan, renameItems, type PlanItem } from '../../server/src/dayplan.ts';
 import { weekProgress, type DaySource } from '../../server/src/progress.ts';
 import { dayReport, peakIntervals, type HourLog } from '../../server/src/report.ts';
 import { daysToPin, defaultEnds, fromFourAm, longestSpan, resetEmpty, scheduleOn, setSlotEnd } from '../../server/src/slots.ts';
-import { upgradePlan, weekChange, weekView, type Block, type WeekAction } from '../../server/src/week.ts';
+import { goalMoves, goalRenames, upgradePlan, weekChange, weekView, type Block, type WeekAction } from '../../server/src/week.ts';
 import { ApiError, type User } from './api.ts';
 import { shiftDate } from './format.ts';
 
@@ -145,9 +145,9 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
       }
       const { date: day, ...patch } = b;
       const rows = s.logs[day] ?? [];
-      const next: HourLog = { task: '', urgent: '', important: '', energy: '', productivity: '', ...rows.find((r) => r.hour === num), ...patch, hour: num };
+      const next: HourLog = { task: '', urgent: '', important: '', energy: '', productivity: '', goal: -1, ...rows.find((r) => r.hour === num), ...patch, hour: num };
       const others = rows.filter((r) => r.hour !== num);
-      const blank = !next.task && !next.urgent && !next.important && !next.energy && !next.productivity;
+      const blank = !next.task && !next.urgent && !next.important && !next.energy && !next.productivity && next.goal! < 0;
       s.logs[day] = blank ? others : [...others, next].sort((x, y) => x.hour - y.hour);
       return { hour: blank ? null : next };
     }
@@ -208,9 +208,19 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
 
     case 'week': {
       if (method === 'GET') return week(s);
-      const result = weekChange({ cats: s.cats, plan: s.plan, ideal: s.ideal }, s.user.role, sub as WeekAction, b);
+      const before = { cats: s.cats, plan: s.plan, ideal: s.ideal };
+      const result = weekChange(before, s.user.role, sub as WeekAction, b);
       if ('error' in result) throw new ApiError(400, { error: result.error });
       Object.assign(s, result);
+      const renames = goalRenames(before, sub as WeekAction, b);
+      if (renames.length) for (const [d, items] of Object.entries(s.dayPlans)) s.dayPlans[d] = renameItems(items, renames);
+      const move = goalMoves(before, sub as WeekAction, b);
+      if (move) {
+        for (const [d, rows] of Object.entries(s.logs)) {
+          s.logs[d] = rows.map((r) => ((r.goal ?? -1) < 0 ? r : { ...r, goal: move(r.goal!) }))
+            .filter((r) => r.task || r.urgent || r.important || r.energy || r.productivity || (r.goal ?? -1) >= 0);
+        }
+      }
       return week(s);
     }
 

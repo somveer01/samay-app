@@ -33,7 +33,16 @@ export function cleanPlan(items: unknown): PlanItem[] | { error: PlanError } {
 /** Two entries mean the same work when their names match, ignoring case and extra spaces. */
 export const sameName = (task: string) => task.trim().toLowerCase().replace(/\s+/g, ' ');
 
+const counts = (log: { task: string; goal: string }, item: { task: string }) =>
+  sameName(item.task) === sameName(log.task) || (!!log.goal && sameName(item.task) === sameName(log.goal));
+
 const overlap = (a: { start: number; end: number }, b: { start: number; end: number }) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
+
+/** Give planned items named after a renamed goal its new name. */
+export function renameItems(items: PlanItem[], renames: [old: string, name: string][]): PlanItem[] {
+  const next = new Map(renames.map(([old, name]) => [sameName(old), name]));
+  return items.map((i) => ({ ...i, task: next.get(sameName(i.task)) ?? i.task }));
+}
 
 export interface Spent { task: string; minutes: number }
 
@@ -61,11 +70,14 @@ function addTo(list: Spent[], task: string, minutes: number) {
   else list.push({ task, minutes });
 }
 
-export function compare(plan: PlanItem[], rows: HourLog[], ends?: number[]): Comparison {
+/** A log counts for a planned item when its task, or the goal chosen for it, has the item's name. */
+export function compare(plan: PlanItem[], rows: HourLog[], ends?: number[], goals: string[] = []): Comparison {
   const slots = new Map(slotsFor(ends).map((s) => [s.hour, s]));
   const logged = rows.flatMap((r) => {
     const s = slots.get(r.hour);
-    return s && r.task.trim() ? [{ start: s.start, end: s.end, task: r.task.trim(), left: s.end - s.start }] : [];
+    const goal = goals[r.goal ?? -1] ?? '';
+    const task = r.task.trim() || goal;
+    return s && task ? [{ start: s.start, end: s.end, task, goal, left: s.end - s.start }] : [];
   }).sort((a, b) => a.start - b.start);
   const items: ItemResult[] = plan.map((p) => ({ ...p, done: 0, onTime: 0, during: [] }));
 
@@ -74,7 +86,7 @@ export function compare(plan: PlanItem[], rows: HourLog[], ends?: number[]): Com
       const both = overlap(log, item);
       if (!both) continue;
       addTo(item.during, log.task, both);
-      if (sameName(item.task) !== sameName(log.task)) continue;
+      if (!counts(log, item)) continue;
       item.onTime += both;
       item.done += both;
       log.left -= both;
@@ -83,7 +95,7 @@ export function compare(plan: PlanItem[], rows: HourLog[], ends?: number[]): Com
   // The same work done at another time: fill the items still short, then count the rest as extra.
   const unplanned: Spent[] = [];
   for (const log of logged) {
-    const mine = items.filter((i) => sameName(i.task) === sameName(log.task));
+    const mine = items.filter((i) => counts(log, i));
     for (const item of mine) {
       const take = Math.min(log.left, Math.max(0, item.end - item.start - item.done));
       item.done += take;

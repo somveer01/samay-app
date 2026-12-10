@@ -113,3 +113,33 @@ test('quiz, energy, lessons and techniques round-trip', async () => {
   assert.deepEqual(tech.done, [1]);
   assert.equal(tech.daysThisWeek, 2);
 });
+
+test('logged goals follow the goal list when it changes', async () => {
+  const { call, login } = testApp();
+  await login('l@example.com', 'student');
+  const date = '2026-12-07';
+  await call('PUT', '/logs/9', { date, task: 'Physics', goal: 2 });
+  await call('PUT', '/logs/10', { date, goal: 8 });
+  const logs = async () => (await call('GET', `/logs?date=${date}`)).json.hours.map((h: { hour: number; goal: number }) => [h.hour, h.goal]);
+  const names = ['Wellness', 'Goals', 'School / College', 'Assignments', 'Personal Projects', 'Ghar ke kaam', 'Social', 'Neend', 'Other'];
+  // Drop the first goal and the last: later numbers move down, a goal-only row disappears.
+  await call('PUT', '/week/goals', { goals: names.slice(1, 8).map((name, i) => ({ from: i + 1, name })) });
+  assert.deepEqual(await logs(), [[9, 1]]);
+  const week = (await call('GET', `/report/week?date=${date}`)).json;
+  assert.deepEqual(week.total.goals, { 1: 60 });
+  await call('POST', '/week/reset');
+  assert.deepEqual(await logs(), [[9, -1]]);
+});
+
+test('renaming a goal renames it in saved plans', async () => {
+  const { call, login } = testApp();
+  await login('r@example.com', 'student');
+  const date = '2026-12-07';
+  await call('PUT', '/plan', { date, items: [{ start: 360, end: 480, task: 'Wellness' }, { start: 480, end: 540, task: 'Chai' }] });
+  const was = ['Wellness', 'Goals', 'School / College', 'Assignments', 'Personal Projects', 'Ghar ke kaam', 'Social', 'Neend', 'Other'];
+  const goals = was.map((name, from) => ({ from, name: from === 0 ? 'Gym' : name }));
+  await call('PUT', '/week/goals', { goals, was });
+  assert.deepEqual((await call('GET', `/plan?date=${date}`)).json.items.map((x: { task: string }) => x.task), ['Gym', 'Chai']);
+  await call('PUT', '/week/goals', { goals: goals.map((g) => (g.from === 0 ? { ...g, name: 'Yoga' } : g)) });
+  assert.equal((await call('GET', `/plan?date=${date}`)).json.items[0].task, 'Yoga');
+});

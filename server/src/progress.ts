@@ -1,5 +1,6 @@
 // Weekly progress, shared by the API and the browser-only build. Weeks run Monday to Sunday.
 import { dayReport, type DayReport, type HourLog } from './report.ts';
+import { slotsFor } from './slots.ts';
 
 /** Everything saved for one day. */
 export interface DaySource {
@@ -24,6 +25,8 @@ export interface DayProgress {
   /** Energy questions answered "yes", out of 12. */
   energy: number;
   techniques: number;
+  /** Logged minutes per weekly-schedule goal. */
+  goals: Record<number, number>;
 }
 
 export interface Totals {
@@ -32,6 +35,7 @@ export interface Totals {
   tasks: number;
   tasksDone: number;
   focus: number;
+  goals: Record<number, number>;
   matrix: DayReport['matrix'];
   /** Days with any log, task done, focus, energy check or technique. */
   activeDays: number;
@@ -59,11 +63,20 @@ export function weekStart(date: string): string {
 const round = (n: number) => Math.round(n * 100) / 100;
 
 function summarise(dates: string[], read: (date: string) => DaySource): { days: DayProgress[]; total: Totals } {
-  const total: Totals = { logged: 0, productive: 0, tasks: 0, tasksDone: 0, focus: 0, matrix: { YY: 0, YN: 0, NY: 0, NN: 0 }, activeDays: 0 };
+  const total: Totals = { logged: 0, productive: 0, tasks: 0, tasksDone: 0, focus: 0, goals: {}, matrix: { YY: 0, YN: 0, NY: 0, NN: 0 }, activeDays: 0 };
   const days = dates.map((date) => {
     const src = read(date);
     const r = dayReport(src.rows, src.ends);
+    const goals: Record<number, number> = {};
+    const length = new Map(slotsFor(src.ends).map((s) => [s.hour, s.end - s.start]));
+    for (const row of src.rows) {
+      const goal = row.goal ?? -1;
+      if (goal < 0 || !length.has(row.hour)) continue;
+      goals[goal] = (goals[goal] ?? 0) + length.get(row.hour)!;
+      total.goals[goal] = (total.goals[goal] ?? 0) + length.get(row.hour)!;
+    }
     const day: DayProgress = {
+      goals,
       date, logged: r.logged, productive: r.productivity.Productive,
       tasks: src.tasks, tasksDone: src.tasksDone, focus: src.focus, energy: src.energy, techniques: src.techniques
     };
@@ -85,7 +98,7 @@ export function weekProgress(date: string, read: (date: string) => DaySource): W
   const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const sofar = dates.filter((d) => d <= date);
   const current = summarise(sofar, read);
-  const blank = (d: string): DayProgress => ({ date: d, logged: 0, productive: 0, tasks: 0, tasksDone: 0, focus: 0, energy: 0, techniques: 0 });
+  const blank = (d: string): DayProgress => ({ date: d, logged: 0, productive: 0, tasks: 0, tasksDone: 0, focus: 0, energy: 0, techniques: 0, goals: {} });
   return {
     start,
     days: [...current.days, ...dates.slice(sofar.length).map(blank)],

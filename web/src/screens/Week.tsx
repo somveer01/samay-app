@@ -54,13 +54,13 @@ export function WeekScreen() {
     void send('/week/ideal', { category, pct: value }).then(setMsg);
   };
 
-  const saveGoals = (goals: GoalEdit[]) => send('/week/goals', { goals });
+  const saveGoals = (goals: GoalEdit[]) => send('/week/goals', { goals, was: names });
 
   const removeGoal = async (index: number) => {
     const used = data.plan.reduce((n, d) => n + d.filter((b) => b.cat === index).length, 0);
     const ok = await confirm({
       title: p(['Yeh goal hatana hai?', 'Remove this goal?']),
-      body: p([`“${names[index]}” hat jayega.${used ? ` Iske ${used} blocks mein goal khaali ho jayega, unka time wahi rahega.` : ''}`, `“${names[index]}” will be removed.${used ? ` Its ${used} blocks will have no goal; their times stay.` : ''}`]),
+      body: p([`“${names[index]}” hat jayega.${used ? ` Iske ${used} blocks mein goal khaali ho jayega, unka time wahi rahega.` : ''} Log ke slots se bhi yeh goal hat jayega; task aur time rahenge.`, `“${names[index]}” will be removed.${used ? ` Its ${used} blocks will have no goal; their times stay.` : ''} It is cleared from log slots too; tasks and times stay.`]),
       confirmLabel: p(['Haan, hatao', 'Remove']),
       danger: true
     });
@@ -126,7 +126,7 @@ export function WeekScreen() {
       </button>
 
       <div className="card stack-sm">
-        <div className="bold">{p(['Hafte ka hisaab: asli vs ideal', 'Your week: actual vs ideal'])}</div>
+        <div className="bold">{p(['Hafte ka hisaab: schedule vs ideal', 'Your week: schedule vs ideal'])}</div>
         {names.map((name, i) => {
           const actual = pct(minutes[i], 7 * DAY_MIN);
           return (
@@ -143,14 +143,15 @@ export function WeekScreen() {
         })}
         {unset > 0 && <div className="small muted" style={{ borderTop: '1px solid #efebe2', paddingTop: 6 }}>{p(['Goal nahi chuna:', 'No goal chosen:'])} {hm(unset)}</div>}
         <div className="small" style={{ color: idealTotal === 100 ? 'var(--muted)' : 'var(--danger)', fontWeight: idealTotal === 100 ? 400 : 700 }}>
-          {p(['Neela = asli time, narangi = ideal. Ideal total:', 'Blue = actual, orange = ideal. Ideal total:'])} {idealTotal}%
+          {p(['Neela = schedule, narangi = ideal. Ideal total:', 'Blue = schedule, orange = ideal. Ideal total:'])} {idealTotal}%
           {idealTotal !== 100 && p([' (100% hona chahiye)', ' (should be 100%)'])}
         </div>
       </div>
+      <a href="#/progress" className="btn">{p(['Asli progress dekho (log se)', 'See actual progress (from the log)'])}</a>
       {msg && <div role="alert" className="error">{msg}</div>}
       <div className="muted small">{p(['Ek hafte baad dekho ki distribution sahi lag raha hai ya nahi, aur agle hafte ka schedule badlo.', 'After a week, check whether the split works for you and adjust next week’s schedule.'])}</div>
       {(data.customized.plan || data.customized.ideal || data.customized.goals) && (
-        <button type="button" className="btn btn-ghost" style={{ color: 'var(--blue)' }} onClick={() => void confirm({ title: p(['Default schedule par wapas jaayein?', 'Reset to the default schedule?']), body: p(['Aapke goals, blocks ke time aur ideal % sab hat jayenge.', 'Your goals, block times and ideal percentages will be removed.']), confirmLabel: p(['Haan, reset', 'Reset']), danger: true })
+        <button type="button" className="btn btn-ghost" style={{ color: 'var(--blue)' }} onClick={() => void confirm({ title: p(['Default schedule par wapas jaayein?', 'Reset to the default schedule?']), body: p([`Aapke goals, blocks ke time aur ideal % sab hat jayenge.${data.customized.goals ? ' Log ke slots mein chune hue goal bhi hat jayenge; task aur time rahenge.' : ''}`, `Your goals, block times and ideal percentages will be removed.${data.customized.goals ? ' Goals chosen in log slots are cleared too; tasks and times stay.' : ''}`]), confirmLabel: p(['Haan, reset', 'Reset']), danger: true })
           .then(async (ok) => { if (ok) { setOpen(null); await send('/week/reset', undefined, 'POST'); toast(p(['Default schedule wapas aa gaya', 'Default schedule restored'])); } })}>
           {p(['Default schedule par wapas jao', 'Reset to the default schedule'])}
         </button>

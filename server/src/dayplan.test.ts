@@ -48,3 +48,10 @@ test('plans are saved per day', async () => {
   await call('PUT', '/plan', { date: '2026-12-11', items: [] });
   assert.deepEqual((await call('GET', '/plan?date=2026-12-11')).json.items, []);
 });
+
+test('a log counts for the item its goal is named after', () => {
+  const c = compare([{ start: at(9), end: at(11), task: 'Padhai' }], [{ ...log(9, 'Physics'), goal: 1 }, { ...log(10, ''), goal: 1 }], undefined, ['Gym', 'Padhai']);
+  assert.equal(c.items[0].done, 120);
+  assert.deepEqual(c.items[0].during, [{ task: 'Physics', minutes: 60 }, { task: 'Padhai', minutes: 60 }]);
+  assert.deepEqual(c.unplanned, []);
+});

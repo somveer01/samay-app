@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { removeBlock, setBlockEnd, splitBlock, upgradePlan, validDay, type Block } from './week.ts';
+import { removeBlock, scheduledGoal, scheduledMinutes, setBlockEnd, splitBlock, upgradePlan, validDay, type Block } from './week.ts';
 
 const day: Block[] = [{ end: 360, cat: 7 }, { end: 840, cat: 2 }, { end: 1440, cat: 0 }];
 const ends = (b: Block[] | { error: string }) => (Array.isArray(b) ? b.map((x) => x.end) : b);
@@ -37,4 +37,11 @@ test('a week saved as eight goals a day gets block times', () => {
   assert.equal(up?.[3][7].cat, 8);
   assert.deepEqual(upgradePlan(up), up);
   assert.equal(upgradePlan(null), null);
+});
+
+test('the scheduled goal of a slot is the one covering most of it', () => {
+  assert.equal(scheduledGoal(day, 0, 60), 7);
+  assert.equal(scheduledGoal(day, 330, 450), 2);
+  assert.equal(scheduledGoal([{ end: 1440, cat: -1 }], 0, 60), -1);
+  assert.deepEqual(scheduledMinutes([day, day], [0, 1]), { 7: 720, 2: 960, 0: 1200 });
 });

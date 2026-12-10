@@ -91,6 +91,49 @@ export function validDay(blocks: unknown, goals: number): blocks is Block[] {
 
 export interface GoalEdit { from: number | null; name: string }
 
+/** The goal the schedule has for most of the time from `start` to `end`, if at least half of it; else -1. */
+export function scheduledGoal(blocks: Block[], start: number, end: number): number {
+  const minutes = new Map<number, number>();
+  blocks.forEach((b, i) => {
+    const both = Math.min(end, b.end) - Math.max(start, startOf(blocks, i));
+    if (b.cat >= 0 && both > 0) minutes.set(b.cat, (minutes.get(b.cat) ?? 0) + both);
+  });
+  const [goal, most] = [...minutes].sort((a, b) => b[1] - a[1])[0] ?? [-1, 0];
+  return most * 2 >= end - start ? goal : -1;
+}
+
+/** Minutes the schedule gives each goal on the days listed (0 = Monday). */
+export function scheduledMinutes(plan: Block[][], days: number[]): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const d of days) plan[d].forEach((b, i) => { if (b.cat >= 0) out[b.cat] = (out[b.cat] ?? 0) + b.end - startOf(plan[d], i); });
+  return out;
+}
+
+/** The blocks of one day that have a goal, with their start times. */
+export const goalBlocks = (blocks: Block[]) =>
+  blocks.flatMap((b, i) => (b.cat >= 0 ? [{ start: startOf(blocks, i), end: b.end, cat: b.cat }] : []));
+
+/** Goals that got a new name, so plans made under the old one can follow. `was` is the list of
+ *  names the screen showed, needed while the goals are still the defaults. */
+export function goalRenames(before: WeekState, action: WeekAction, body: unknown): [old: string, name: string][] {
+  if (action !== 'goals') return [];
+  const { goals, was } = body as { goals: GoalEdit[]; was?: unknown };
+  const old: unknown[] = before.cats ?? (Array.isArray(was) ? was : []);
+  return goals.flatMap((g): [string, string][] => {
+    const prev = g.from === null ? undefined : old[g.from];
+    return typeof prev === 'string' && prev !== g.name.trim() ? [[prev, g.name.trim()]] : [];
+  });
+}
+
+/** After an accepted change, where each logged goal number now points. null: nothing moves. */
+export function goalMoves(before: WeekState, action: WeekAction, body: unknown): ((goal: number) => number) | null {
+  // Going back to the default goals leaves custom goal numbers meaning nothing.
+  if (action === 'reset') return before.cats ? () => -1 : null;
+  if (action !== 'goals') return null;
+  const where = new Map((body as { goals: GoalEdit[] }).goals.map((g, i) => [g.from, i] as const));
+  return (goal) => where.get(goal) ?? -1;
+}
+
 export type WeekAction = 'day' | 'goals' | 'ideal' | 'reset';
 export type WeekError = 'bad_blocks' | 'bad_goals' | 'bad_ideal';
 

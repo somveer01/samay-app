@@ -7,7 +7,7 @@ import { dayReport, peakIntervals, type HourLog } from '../report.ts';
 import { daysToPin, defaultEnds, longestSpan, resetEmpty, setSlotEnd } from '../slots.ts';
 import { bad, ctx, dateSchema, queryDate, readJson } from './util.ts';
 
-const COLS = 'hour, task, urgent, important, energy, productivity';
+const COLS = 'hour, task, urgent, important, energy, productivity, goal';
 
 function dayRows(db: Db, uid: number, date: string): HourLog[] {
   return db.prepare(`SELECT ${COLS} FROM hour_logs WHERE user_id = ? AND date = ? ORDER BY hour`).all(uid, date) as unknown as HourLog[];
@@ -40,7 +40,8 @@ const patchSchema = z
     urgent: z.enum(['', 'Y', 'N']).optional(),
     important: z.enum(['', 'Y', 'N']).optional(),
     energy: z.enum(['', 'High', 'Medium', 'Low']).optional(),
-    productivity: z.enum(['', 'Productive', 'Neutral', 'Not Productive']).optional()
+    productivity: z.enum(['', 'Productive', 'Neutral', 'Not Productive']).optional(),
+    goal: z.number().int().min(-1).max(19).optional()
   })
   .strict();
 
@@ -89,19 +90,19 @@ export function logRoutes() {
     if (!body || hour > 23) return bad(c);
     const { db, uid } = ctx(c);
     const cur = (db.prepare(`SELECT ${COLS} FROM hour_logs WHERE user_id = ? AND date = ? AND hour = ?`).get(uid, body.date, hour) as unknown as HourLog | undefined) ?? {
-      hour, task: '', urgent: '', important: '', energy: '', productivity: ''
+      hour, task: '', urgent: '', important: '', energy: '', productivity: '', goal: -1
     };
     const { date, ...patch } = body;
     const next: HourLog = { ...cur, ...patch, hour };
-    if (!next.task && !next.urgent && !next.important && !next.energy && !next.productivity) {
+    if (!next.task && !next.urgent && !next.important && !next.energy && !next.productivity && (next.goal ?? -1) < 0) {
       db.prepare('DELETE FROM hour_logs WHERE user_id = ? AND date = ? AND hour = ?').run(uid, date, hour);
       return c.json({ hour: null });
     }
     db.prepare(
-      `INSERT INTO hour_logs (user_id, date, hour, task, urgent, important, energy, productivity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO hour_logs (user_id, date, hour, task, urgent, important, energy, productivity, goal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id, date, hour) DO UPDATE SET task = excluded.task, urgent = excluded.urgent, important = excluded.important,
-         energy = excluded.energy, productivity = excluded.productivity`
-    ).run(uid, date, hour, next.task, next.urgent, next.important, next.energy, next.productivity);
+         energy = excluded.energy, productivity = excluded.productivity, goal = excluded.goal`
+    ).run(uid, date, hour, next.task, next.urgent, next.important, next.energy, next.productivity, next.goal ?? -1);
     return c.json({ hour: next });
   });
 

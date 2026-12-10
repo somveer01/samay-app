@@ -8,6 +8,8 @@ export interface HourLog {
   important: '' | 'Y' | 'N';
   energy: '' | 'High' | 'Medium' | 'Low';
   productivity: '' | 'Productive' | 'Neutral' | 'Not Productive';
+  /** Weekly-schedule goal this time went to (index into the goal list); -1 or absent for none. */
+  goal?: number;
 }
 
 /** All amounts are in hours, weighted by each slot's length. */
@@ -39,7 +41,7 @@ export function dayReport(rows: HourLog[], ends?: number[]): DayReport {
   const energy = (v: HourLog['energy']) => hours(shown.filter((r) => r.energy === v));
   const productivity = (v: HourLog['productivity']) => hours(shown.filter((r) => r.productivity === v));
   return {
-    logged: hours(shown.filter((r) => r.task || r.urgent || r.important || r.energy || r.productivity)),
+    logged: hours(shown.filter((r) => r.task || r.urgent || r.important || r.energy || r.productivity || (r.goal ?? -1) >= 0)),
     rated: hours(rated),
     matrix: { YY: cell('Y', 'Y'), YN: cell('Y', 'N'), NY: cell('N', 'Y'), NN: cell('N', 'N') },
     energy: { High: energy('High'), Medium: energy('Medium'), Low: energy('Low') },

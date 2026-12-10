@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { cleanPlan, compare, MIN_ITEM, TASK_MAX, type ItemResult, type PlanItem } from '../../../server/src/dayplan.ts';
 import { durationName, parseClock, rangeName, toClock } from '../../../server/src/slots.ts';
+import { goalBlocks, type WeekView } from '../../../server/src/week.ts';
 import { api, today } from '../api.ts';
 import { DateBar, LogTabs } from '../components/DateBar.tsx';
+import { DAYS, weekCategories } from '../content/checks.ts';
 import { useFeedback } from '../feedback.tsx';
 import { useSession } from '../session.tsx';
 import { useApi } from '../useApi.ts';
@@ -18,10 +20,11 @@ const hm = (minutes: number) => {
 };
 
 export function Plan({ date, onDate }: { date: string; onDate: (d: string) => void }) {
-  const { p, t, lang } = useSession();
+  const { p, t, lang, role } = useSession();
   const { confirm, toast } = useFeedback();
   const plan = useApi<{ date: string; items: PlanItem[] }>(`/plan?date=${date}`);
   const log = useApi<{ hours: HourLog[]; ends: number[] }>(`/logs?date=${date}`);
+  const week = useApi<WeekView>('/week').data;
   const [editing, setEditing] = useState<number | null>(null);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -31,7 +34,9 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
   // Ignore the previous day's answer while the new one loads.
   const items = plan.data?.date === date ? plan.data.items : null;
   const passed = date <= today();
-  const result = items && passed && log.data ? compare(items, log.data.hours, log.data.ends) : null;
+  const goals = week ? week.cats ?? weekCategories(role).map((c) => p(c)) : [];
+  const weekday = (new Date(`${date}T00:00:00`).getDay() + 6) % 7;
+  const result = items && passed && log.data && week ? compare(items, log.data.hours, log.data.ends, goals) : null;
   const total = (items ?? []).reduce((n, i) => n + i.end - i.start, 0);
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -64,6 +69,16 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
       setError(t('saveFailed'));
       return false;
     }
+  };
+
+  /** Adds this weekday's scheduled goals wherever the plan is still free. */
+  const fillFromSchedule = async () => {
+    if (!items || !week) return;
+    const added = goalBlocks(week.plan[weekday])
+      .filter((b) => !items.some((x) => x.start < b.end && x.end > b.start))
+      .map((b) => ({ start: b.start, end: b.end, task: goals[b.cat] }));
+    if (!added.length) { toast(p(['Schedule se jodne ko kuch naya nahi hai', 'Nothing new to add from the schedule'])); return; }
+    if (await save([...items, ...added])) toast(p([`${added.length} cheezein plan mein jud gayi`, `${added.length} added to the plan`]));
   };
 
   const submit = async (e: FormEvent) => {
@@ -123,6 +138,13 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
       {items && !passed && items.length > 0 && <div className="muted">{p([`${hm(total)} ka plan ban gaya. Us din log bharoge toh yahin comparison dikhega.`, `${hm(total)} planned. Fill the log that day and the comparison appears here.`])}</div>}
       {items && !items.length && <div className="muted">{p(['Is din ka koi plan nahi hai. Neeche se jodo: kab se kab tak, kya karoge.', 'Nothing planned for this day. Add below: from when to when, and what.'])}</div>}
 
+      {items && week && (
+        <div className="stack-sm" style={{ gap: 4 }}>
+          <button type="button" className="btn btn-yellow" onClick={() => void fillFromSchedule()}>{p(['Weekly schedule se bharo', 'Fill from the weekly schedule'])}</button>
+          <div className="muted small">{p([`${p(DAYS[weekday])} ke goals khaali time mein jud jayenge. Pehle se bana plan nahi badlega.`, `Adds ${p(DAYS[weekday])}’s goals into free time. What you already planned stays.`])}</div>
+        </div>
+      )}
+
       <div className="stack-sm">
         {(items ?? []).map((item, i) => {
           const r = result?.items[i];
@@ -169,7 +191,7 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
           {editing !== null && <button type="button" className="btn" onClick={clear}>{p(['Rehne do', 'Cancel'])}</button>}
         </form>
       )}
-      <div className="muted small">{p(['Comparison naam se hota hai: log bharte waqt slot mein "Plan: …" button dabao, toh naam apne aap sahi aa jayega.', 'Work is matched by name: while filling the log, tap the "Plan: …" button in a slot to use the same name.'])}</div>
+      <div className="muted small">{p(['Log ka kaam tab gina jaata hai jab uska naam ya chuna hua goal plan se mile. Slot mein "Plan: …" button sabse aasaan hai.', 'Logged work counts when its name or chosen goal matches the plan. The "Plan: …" button in a slot is the easiest way.'])}</div>
     </div>
   );
 }

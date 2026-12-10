@@ -2,8 +2,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../auth/session.ts';
 import type { Db } from '../db/index.ts';
-import { cleanPlan, type PlanItem } from '../dayplan.ts';
-import { emptyWeek, weekChange, weekView, type Role, type WeekAction, type WeekState } from '../week.ts';
+import { cleanPlan, renameItems, type PlanItem } from '../dayplan.ts';
+import { emptyWeek, goalMoves, goalRenames, weekChange, weekView, type Role, type WeekAction, type WeekState } from '../week.ts';
 import { IDEAL, defaultWeek } from '../week-defaults.ts';
 import { bad, ctx, dateSchema, queryDate, readJson } from './util.ts';
 
@@ -106,6 +106,20 @@ function writeState(db: Db, uid: number, s: WeekState) {
   db.prepare('DELETE FROM ideal_dist WHERE user_id = ?').run(uid);
 }
 
+/** Logged hours keep pointing at the same goal after the list changes. */
+function moveLoggedGoals(db: Db, uid: number, move: (goal: number) => number) {
+  const rows = db.prepare('SELECT date, hour, goal FROM hour_logs WHERE user_id = ? AND goal >= 0').all(uid) as { date: string; hour: number; goal: number }[];
+  const update = db.prepare('UPDATE hour_logs SET goal = ? WHERE user_id = ? AND date = ? AND hour = ?');
+  for (const r of rows) update.run(move(r.goal), uid, r.date, r.hour);
+  db.prepare("DELETE FROM hour_logs WHERE user_id = ? AND goal < 0 AND task = '' AND urgent = '' AND important = '' AND energy = '' AND productivity = ''").run(uid);
+}
+
+function renamePlans(db: Db, uid: number, renames: [string, string][]) {
+  const rows = db.prepare('SELECT date, items FROM day_plans WHERE user_id = ?').all(uid) as { date: string; items: string }[];
+  const update = db.prepare('UPDATE day_plans SET items = ? WHERE user_id = ? AND date = ?');
+  for (const r of rows) update.run(JSON.stringify(renameItems(JSON.parse(r.items) as PlanItem[], renames)), uid, r.date);
+}
+
 export function weekRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -120,9 +134,14 @@ export function weekRoutes() {
       const body = action === 'reset' ? {} : await readJson(c, z.record(z.string(), z.unknown()));
       if (!body) return bad(c);
       const { db, uid, user } = ctx(c);
-      const result = weekChange(readState(db, uid, user.role), user.role, action, body);
+      const before = readState(db, uid, user.role);
+      const result = weekChange(before, user.role, action, body);
       if ('error' in result) return bad(c, result.error);
       writeState(db, uid, result);
+      const move = goalMoves(before, action, body);
+      if (move) moveLoggedGoals(db, uid, move);
+      const renames = goalRenames(before, action, body);
+      if (renames.length) renamePlans(db, uid, renames);
       return c.json(weekView(result, user.role));
     });
   change('day', 'put', '/day');

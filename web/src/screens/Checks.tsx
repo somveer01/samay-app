@@ -168,7 +168,7 @@ export function Tools() {
     ['M5', ['Techniques + Stress', 'Techniques + stress'], ['Eat the Frog, Rule of 3 aur baaki', 'Eat the Frog, Rule of 3 and more'], 'tech'],
     ['+', ['Din ka Plan', 'Day plan'], ['Kal ka plan banao, phir asli se milao', 'Plan ahead, then compare with what you did'], 'plan'],
     ['+', ['Hafte ki Progress', 'Weekly progress'], ['Is hafte aapne kitna kiya', 'How much you did this week'], 'progress'],
-    ['+', ['Weekly Schedule', 'Weekly schedule'], ['Category wise asli vs ideal time', 'Actual vs ideal time by category'], 'week']
+    ['+', ['Weekly Schedule', 'Weekly schedule'], ['Goals aur unke time blocks', 'Goals and their time blocks'], 'week']
   ];
   return (
     <div className="stack-sm" style={{ gap: 10 }}>

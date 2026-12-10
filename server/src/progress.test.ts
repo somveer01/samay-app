@@ -31,7 +31,7 @@ test('week progress adds up the days and compares the same weekdays last week', 
   assert.equal(status, 200);
   assert.equal(json.start, '2026-11-30');
   assert.equal(json.days.length, 7);
-  assert.deepEqual(json.total, { logged: 2, productive: 1, tasks: 2, tasksDone: 1, focus: 25, matrix: { YY: 1, YN: 0, NY: 0, NN: 0 }, activeDays: 3 });
+  assert.deepEqual(json.total, { logged: 2, productive: 1, tasks: 2, tasksDone: 1, focus: 25, goals: {}, matrix: { YY: 1, YN: 0, NY: 0, NN: 0 }, activeDays: 3 });
   assert.equal(json.previous.logged, 1);
   assert.equal(json.days[2].energy, 1);
   assert.equal(json.days[2].techniques, 1);

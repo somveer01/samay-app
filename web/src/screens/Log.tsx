@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { defaultEnds, durationName, parseClock, rangeName, slotsFor, timeName, toClock, type Slot } from '../../../server/src/slots.ts';
-import type { PlanItem } from '../../../server/src/dayplan.ts';
+import { sameName, type PlanItem } from '../../../server/src/dayplan.ts';
+import { scheduledGoal, type WeekView } from '../../../server/src/week.ts';
 import { api, ApiError } from '../api.ts';
 import { DateBar, LogTabs } from '../components/DateBar.tsx';
+import { weekCategories } from '../content/checks.ts';
 import { quadrant } from '../content/quadrant.ts';
 import type { Pair } from '../i18n/strings.ts';
 import { useFeedback } from '../feedback.tsx';
@@ -16,11 +18,15 @@ export interface HourLog {
   important: '' | 'Y' | 'N';
   energy: '' | 'High' | 'Medium' | 'Low';
   productivity: '' | 'Productive' | 'Neutral' | 'Not Productive';
+  /** Weekly-schedule goal, -1 or absent for none. */
+  goal?: number;
 }
 
 interface Day { hours: HourLog[]; ends: number[] }
 
-const EMPTY = (hour: number): HourLog => ({ hour, task: '', urgent: '', important: '', energy: '', productivity: '' });
+const EMPTY = (hour: number): HourLog => ({ hour, task: '', urgent: '', important: '', energy: '', productivity: '', goal: -1 });
+
+const isFilled = (l: HourLog) => !!(l.task || l.urgent || l.important || l.energy || l.productivity || (l.goal ?? -1) >= 0);
 
 type Field = 'urgent' | 'important' | 'energy' | 'productivity';
 const GROUPS: { field: Field; title: Pair; options: [Pair, string][] }[] = [
@@ -31,8 +37,11 @@ const GROUPS: { field: Field; title: Pair; options: [Pair, string][] }[] = [
 ];
 
 export function Log({ date, onDate }: { date: string; onDate: (d: string) => void }) {
-  const { p, t } = useSession();
+  const { p, t, role } = useSession();
   const { confirm, toast } = useFeedback();
+  const week = useApi<WeekView>('/week').data;
+  const goals = week ? week.cats ?? weekCategories(role).map((c) => p(c)) : [];
+  const dayBlocks = week?.plan[(new Date(`${date}T00:00:00`).getDay() + 6) % 7] ?? [];
   const { data, setData, error, reload } = useApi<Day>(`/logs?date=${date}`);
   const planned = useApi<{ date: string; items: PlanItem[] }>(`/plan?date=${date}`).data;
   const [open, setOpen] = useState<number | null>(null);
@@ -67,7 +76,7 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
     } catch (err) {
       const code = err instanceof ApiError ? err.data.error : '';
       // A filled slot is in the way: say which, and change it only if the user agrees.
-      const next = 'hour' in body ? slots.find((s) => { const l = byHour.get(s.hour); return s.hour > body.hour && l && (l.task || l.urgent || l.important || l.energy || l.productivity); }) : undefined;
+      const next = 'hour' in body ? slots.find((s) => { const l = byHour.get(s.hour); return s.hour > body.hour && l && isFilled(l); }) : undefined;
       if (next && 'hour' in body && (code === 'moves_next' || code === 'overlaps')) {
         const task = byHour.get(next.hour)?.task;
         const name = `${rangeName(next.start, next.end)}${task ? ` · “${task}”` : ''}`;
@@ -112,6 +121,7 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
       <div className="slot-list">
         {slots.map((slot, i) => (
           <SlotCard key={`${date}-${slot.hour}`} slot={slot} last={i === slots.length - 1} log={byHour.get(slot.hour) ?? EMPTY(slot.hour)} isOpen={open === slot.hour}
+            goals={goals} suggested={scheduledGoal(dayBlocks, slot.start, slot.end)}
             planned={planned?.date === date ? [...new Set(planned.items.filter((x) => x.start < slot.end && x.end > slot.start).map((x) => x.task))] : []}
             onToggle={() => setOpen(open === slot.hour ? null : slot.hour)} onSave={(patch) => save(slot.hour, patch)}
             onEnd={(end) => saveTimes({ hour: slot.hour, end })} />
@@ -133,13 +143,16 @@ interface SlotProps {
   log: HourLog;
   /** Tasks the day's plan has in this time. */
   planned: string[];
+  goals: string[];
+  /** The goal the weekly schedule has at this time, or -1. */
+  suggested: number;
   isOpen: boolean;
   onToggle: () => void;
   onSave: (p: Partial<HourLog>) => void;
   onEnd: (end: number) => Promise<string>;
 }
 
-function SlotCard({ slot, last, log, planned, isOpen, onToggle, onSave, onEnd }: SlotProps) {
+function SlotCard({ slot, last, log, planned, goals, suggested, isOpen, onToggle, onSave, onEnd }: SlotProps) {
   const { p, lang } = useSession();
   const { confirm, toast } = useFeedback();
   const [task, setTask] = useState(log.task);
@@ -147,7 +160,9 @@ function SlotCard({ slot, last, log, planned, isOpen, onToggle, onSave, onEnd }:
   useEffect(() => setTask((cur) => (cur.trim() === log.task ? cur : log.task)), [log.task]);
   const rated = log.urgent && log.important;
   const q = rated ? quadrant(log.urgent === 'Y', log.important === 'Y') : null;
-  const filled = !!(log.task || log.urgent || log.important || log.energy || log.productivity);
+  const filled = isFilled(log);
+  const goal = log.goal ?? -1;
+  const goalName = goals[goal] ?? '';
 
   // Typed text saves by itself. Waiting for the field to lose focus lost edits on phones
   // when the app was closed or switched away from with the keyboard still open.
@@ -190,7 +205,7 @@ function SlotCard({ slot, last, log, planned, isOpen, onToggle, onSave, onEnd }:
     window.clearTimeout(timer.current);
     typed.current = null;
     setTask('');
-    onSave({ task: '', urgent: '', important: '', energy: '', productivity: '' });
+    onSave({ task: '', urgent: '', important: '', energy: '', productivity: '', goal: -1 });
     toast(p([`${range} ka log mita diya`, `Log for ${range} deleted`]));
   };
 
@@ -203,7 +218,10 @@ function SlotCard({ slot, last, log, planned, isOpen, onToggle, onSave, onEnd }:
           <span className="slot-range">{rangeName(slot.start, slot.end)}</span>
           <span className="slot-duration">{durationName(slot.end - slot.start, lang)}</span>
         </span>
-        <span className="slot-task">{log.task || (planned.length ? `Plan: ${planned.join(', ')}` : p(['Khaali', 'Empty']))}</span>
+        <span className="slot-task">
+          {log.task || goalName || (planned.length ? `Plan: ${planned.join(', ')}` : p(['Khaali', 'Empty']))}
+          {log.task && goalName && <span className="slot-goal">{goalName}</span>}
+        </span>
         {q ? <span className="tag slot-tag" style={{ background: q.bg, color: q.fg }}>{p(q.name)}</span>
           : <span className="slot-add" aria-hidden="true">{isOpen ? '−' : '+'}</span>}
       </button>
@@ -213,10 +231,27 @@ function SlotCard({ slot, last, log, planned, isOpen, onToggle, onSave, onEnd }:
           <input className="input" maxLength={120} placeholder={p(['Is time mein kya kiya?', 'What did you do in this slot?'])} aria-label={p(['Task', 'Task'])}
             value={task} onChange={(e) => type(e.target.value)} onBlur={flush} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
           {planned.filter((x) => x !== task.trim()).map((x) => (
-            <button key={x} type="button" className="btn" onClick={() => { window.clearTimeout(timer.current); typed.current = null; setTask(x); onSave({ task: x }); }}>
+            <button key={x} type="button" className="btn" onClick={() => {
+              window.clearTimeout(timer.current); typed.current = null; setTask(x);
+              // A plan item made from the schedule is named after its goal.
+              const match = goals.findIndex((g) => sameName(g) === sameName(x));
+              onSave(match < 0 ? { task: x } : { task: x, goal: match });
+            }}>
               {`Plan: ${x}`}
             </button>
           ))}
+          {goals.length > 0 && (
+            <div className="slot-group">
+              <label className="slot-label" htmlFor={`goal-${slot.hour}`}>Goal</label>
+              <select id={`goal-${slot.hour}`} className="input" value={goal} onChange={(e) => onSave({ goal: Number(e.target.value) })}>
+                <option value={-1}>{p(['— Goal chuno —', '— Pick a goal —'])}</option>
+                {goals.map((g, i) => <option key={i} value={i}>{g}</option>)}
+              </select>
+            </div>
+          )}
+          {goal < 0 && goals[suggested] && (
+            <button type="button" className="btn" onClick={() => onSave({ goal: suggested })}>{`Schedule: ${goals[suggested]}`}</button>
+          )}
           {GROUPS.map((g) => (
             <div key={g.field} className="slot-group">
               <div className="slot-label">{p(g.title)}</div>
