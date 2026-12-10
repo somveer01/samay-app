@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { defaultEnds, durationName, parseClock, rangeName, slotsFor, timeName, toClock, type Slot } from '../../../server/src/slots.ts';
+import type { PlanItem } from '../../../server/src/dayplan.ts';
 import { api, ApiError } from '../api.ts';
 import { DateBar, LogTabs } from '../components/DateBar.tsx';
 import { quadrant } from '../content/quadrant.ts';
@@ -33,6 +34,7 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
   const { p, t } = useSession();
   const { confirm, toast } = useFeedback();
   const { data, setData, error, reload } = useApi<Day>(`/logs?date=${date}`);
+  const planned = useApi<{ date: string; items: PlanItem[] }>(`/plan?date=${date}`).data;
   const [open, setOpen] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
   const byHour = new Map((data?.hours ?? []).map((h) => [h.hour, h]));
@@ -110,6 +112,7 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
       <div className="slot-list">
         {slots.map((slot, i) => (
           <SlotCard key={`${date}-${slot.hour}`} slot={slot} last={i === slots.length - 1} log={byHour.get(slot.hour) ?? EMPTY(slot.hour)} isOpen={open === slot.hour}
+            planned={planned?.date === date ? [...new Set(planned.items.filter((x) => x.start < slot.end && x.end > slot.start).map((x) => x.task))] : []}
             onToggle={() => setOpen(open === slot.hour ? null : slot.hour)} onSave={(patch) => save(slot.hour, patch)}
             onEnd={(end) => saveTimes({ hour: slot.hour, end })} />
         ))}
@@ -128,13 +131,15 @@ interface SlotProps {
   /** The day's final slot always ends at midnight. */
   last: boolean;
   log: HourLog;
+  /** Tasks the day's plan has in this time. */
+  planned: string[];
   isOpen: boolean;
   onToggle: () => void;
   onSave: (p: Partial<HourLog>) => void;
   onEnd: (end: number) => Promise<string>;
 }
 
-function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProps) {
+function SlotCard({ slot, last, log, planned, isOpen, onToggle, onSave, onEnd }: SlotProps) {
   const { p, lang } = useSession();
   const { confirm, toast } = useFeedback();
   const [task, setTask] = useState(log.task);
@@ -198,7 +203,7 @@ function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProp
           <span className="slot-range">{rangeName(slot.start, slot.end)}</span>
           <span className="slot-duration">{durationName(slot.end - slot.start, lang)}</span>
         </span>
-        <span className="slot-task">{log.task || p(['Khaali', 'Empty'])}</span>
+        <span className="slot-task">{log.task || (planned.length ? `Plan: ${planned.join(', ')}` : p(['Khaali', 'Empty']))}</span>
         {q ? <span className="tag slot-tag" style={{ background: q.bg, color: q.fg }}>{p(q.name)}</span>
           : <span className="slot-add" aria-hidden="true">{isOpen ? '−' : '+'}</span>}
       </button>
@@ -207,6 +212,11 @@ function SlotCard({ slot, last, log, isOpen, onToggle, onSave, onEnd }: SlotProp
           {!last && <EndTime slot={slot} onEnd={onEnd} />}
           <input className="input" maxLength={120} placeholder={p(['Is time mein kya kiya?', 'What did you do in this slot?'])} aria-label={p(['Task', 'Task'])}
             value={task} onChange={(e) => type(e.target.value)} onBlur={flush} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+          {planned.filter((x) => x !== task.trim()).map((x) => (
+            <button key={x} type="button" className="btn" onClick={() => { window.clearTimeout(timer.current); typed.current = null; setTask(x); onSave({ task: x }); }}>
+              {`Plan: ${x}`}
+            </button>
+          ))}
           {GROUPS.map((g) => (
             <div key={g.field} className="slot-group">
               <div className="slot-label">{p(g.title)}</div>

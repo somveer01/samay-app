@@ -15,6 +15,7 @@ import { WeekScreen } from './screens/Week.tsx';
 import { Log } from './screens/Log.tsx';
 import { Login } from './screens/Login.tsx';
 import { Onboarding } from './screens/Onboarding.tsx';
+import { Plan, PLAN_AHEAD } from './screens/Plan.tsx';
 import { Profile } from './screens/Profile.tsx';
 import { Progress } from './screens/Progress.tsx';
 import { Report } from './screens/Report.tsx';
@@ -35,6 +36,12 @@ function useScreen(route: Route): Screen {
   const name = user?.name || '';
   const date = route.param && /^\d{4}-\d{2}-\d{2}$/.test(route.param) && route.param <= today() ? route.param : today();
   switch (route.name) {
+    case 'plan': {
+      const param = route.param ?? '';
+      // Unlike the log, a plan can be made for the days ahead.
+      const day = /^\d{4}-\d{2}-\d{2}$/.test(param) && param <= today(PLAN_AHEAD) ? param : today(1);
+      return { kicker: 'Planner', title: p(['Din ka plan', 'Day plan']), tab: 'log', body: <Plan date={day} onDate={(d) => go(`plan/${d}`)} /> };
+    }
     case 'log':
       return { kicker: 'Module 1 + 2', title: p(['Time Log', 'Time log']), tab: 'log', body: <Log date={date} onDate={(d) => go(`log/${d}`)} /> };
     case 'report':

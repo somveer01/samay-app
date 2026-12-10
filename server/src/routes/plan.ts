@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../auth/session.ts';
 import type { Db } from '../db/index.ts';
+import { cleanPlan, type PlanItem } from '../dayplan.ts';
 import { emptyWeek, weekChange, weekView, type Role, type WeekAction, type WeekState } from '../week.ts';
 import { IDEAL, defaultWeek } from '../week-defaults.ts';
 import { bad, ctx, dateSchema, queryDate, readJson } from './util.ts';
@@ -34,6 +35,38 @@ export function goalRoutes() {
          r = excluded.r, t = excluded.t, updated_at = excluded.updated_at`
     ).run(uid, kind, g.main, g.s, g.m, g.a, g.r, g.t);
     return c.json({ goal: g });
+  });
+
+  return r;
+}
+
+// ---------- Day plan: what to do from when to when ----------
+
+export function dayPlanRoutes() {
+  const r = new Hono<AppEnv>();
+
+  const read = (db: Db, uid: number, date: string): PlanItem[] => {
+    const row = db.prepare('SELECT items FROM day_plans WHERE user_id = ? AND date = ?').get(uid, date) as { items: string } | undefined;
+    return row ? (JSON.parse(row.items) as PlanItem[]) : [];
+  };
+
+  r.get('/', (c) => {
+    const date = queryDate(c);
+    if (!date) return bad(c, 'invalid_date');
+    const { db, uid } = ctx(c);
+    return c.json({ date, items: read(db, uid, date) });
+  });
+
+  /** Replaces the day's plan. */
+  r.put('/', async (c) => {
+    const body = await readJson(c, z.object({ date: dateSchema, items: z.array(z.unknown()) }).strict());
+    if (!body) return bad(c);
+    const items = cleanPlan(body.items);
+    if (!Array.isArray(items)) return bad(c, items.error);
+    const { db, uid } = ctx(c);
+    if (items.length) db.prepare('INSERT INTO day_plans (user_id, date, items) VALUES (?, ?, ?) ON CONFLICT (user_id, date) DO UPDATE SET items = excluded.items').run(uid, body.date, JSON.stringify(items));
+    else db.prepare('DELETE FROM day_plans WHERE user_id = ? AND date = ?').run(uid, body.date);
+    return c.json({ date: body.date, items });
   });
 
   return r;

@@ -1,5 +1,6 @@
 // Browser-only backend for the GitHub Pages build: the same paths and responses as the
 // server API, with everything saved in this device's localStorage. No account, no email.
+import { cleanPlan, type PlanItem } from '../../server/src/dayplan.ts';
 import { weekProgress, type DaySource } from '../../server/src/progress.ts';
 import { dayReport, peakIntervals, type HourLog } from '../../server/src/report.ts';
 import { daysToPin, defaultEnds, fromFourAm, longestSpan, resetEmpty, scheduleOn, setSlotEnd } from '../../server/src/slots.ts';
@@ -22,6 +23,8 @@ export interface Store {
   sessions: { date: string; minutes: number }[];
   settings: { socialLimit: number; pomodoroMode: 'classic' | 'long' | null };
   goals: { primary: Goal | null; balance: Goal | null };
+  /** What was planned for each day. */
+  dayPlans: Record<string, PlanItem[]>;
   /** Goal names, once edited. */
   cats: string[] | null;
   plan: Block[][] | null;
@@ -38,7 +41,7 @@ export const empty = (): Store => ({
   user: { id: 1, email: '', name: '', role: 'student', lang: 'hi', onboarded: false },
   nextId: 1, tasks: [], logs: {}, slotEnds: {}, thoughts: [], sessions: [],
   settings: { socialLimit: 45, pomodoroMode: null },
-  goals: { primary: null, balance: null }, cats: null, plan: null, ideal: null,
+  goals: { primary: null, balance: null }, dayPlans: {}, cats: null, plan: null, ideal: null,
   quiz: {}, energy: {}, lessons: [], techniques: {}
 });
 
@@ -193,6 +196,14 @@ function handle(s: Store, method: string, parts: string[], query: URLSearchParam
       const goal: Goal = { main: '', s: '', m: '', a: '', r: '', t: '', ...s.goals[kind], ...b };
       s.goals[kind] = goal;
       return { goal };
+    }
+
+    case 'plan': {
+      if (method === 'GET') return { date, items: s.dayPlans[date] ?? [] };
+      const items = cleanPlan(b.items);
+      if (!Array.isArray(items)) throw new ApiError(400, { error: items.error });
+      if (items.length) s.dayPlans[b.date] = items; else delete s.dayPlans[b.date];
+      return { date: b.date, items };
     }
 
     case 'week': {

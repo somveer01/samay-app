@@ -145,6 +145,7 @@ export function Home() {
 
       <div className="grid2">
         {[
+          { href: '#/plan', title: p(['Kal ka plan', 'Plan tomorrow']), sub: p(['Aur plan vs asli', 'And plan vs actual']) },
           { href: '#/goals', title: 'SMART Goals', sub: p(['Apna goal likho', 'Write your goal']) },
           { href: '#/quiz', title: p(['Taal-matol?', 'Procrastinating?']), sub: p(['5 sawaal, turant salah', '5 questions, instant tips']) },
           { href: '#/energy', title: 'Energy check', sub: p(['4 tarah ki energy', 'Four kinds of energy']) },

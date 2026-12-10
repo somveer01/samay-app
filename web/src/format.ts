@@ -3,6 +3,7 @@ import { today } from './api.ts';
 /** 'Aaj' / 'Today', 'Kal' / 'Yesterday', else '28 Nov'. */
 export function dayLabel(date: string, lang: 'hi' | 'en'): string {
   if (date === today()) return lang === 'en' ? 'Today' : 'Aaj';
+  if (date === today(1)) return lang === 'en' ? 'Tomorrow' : 'Aane wala kal';
   if (date === today(-1)) return lang === 'en' ? 'Yesterday' : 'Kal';
   const [y, m, d] = date.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(lang === 'en' ? 'en-IN' : 'en-IN', { day: 'numeric', month: 'short', weekday: 'short' });

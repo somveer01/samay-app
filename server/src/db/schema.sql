@@ -109,6 +109,14 @@ CREATE TABLE IF NOT EXISTS week_config (
   ideal   TEXT
 );
 
+-- What the user means to do on a day: a JSON list of {start, end, task}.
+CREATE TABLE IF NOT EXISTS day_plans (
+  user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  date    TEXT NOT NULL,
+  items   TEXT NOT NULL,
+  PRIMARY KEY (user_id, date)
+);
+
 -- Activity 5: procrastination questions.
 CREATE TABLE IF NOT EXISTS quiz_answers (
   user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
