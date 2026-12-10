@@ -122,7 +122,7 @@ export function Log({ date, onDate }: { date: string; onDate: (d: string) => voi
         {slots.map((slot, i) => (
           <SlotCard key={`${date}-${slot.hour}`} slot={slot} last={i === slots.length - 1} log={byHour.get(slot.hour) ?? EMPTY(slot.hour)} isOpen={open === slot.hour}
             goals={goals} suggested={scheduledGoal(dayBlocks, slot.start, slot.end)}
-            planned={planned?.date === date ? [...new Set(planned.items.filter((x) => x.start < slot.end && x.end > slot.start).map((x) => x.task))] : []}
+            planned={planned?.date === date ? planned.items.filter((x) => x.start < slot.end && x.end > slot.start) : []}
             onToggle={() => setOpen(open === slot.hour ? null : slot.hour)} onSave={(patch) => save(slot.hour, patch)}
             onEnd={(end) => saveTimes({ hour: slot.hour, end })} />
         ))}
@@ -141,8 +141,8 @@ interface SlotProps {
   /** The day's final slot always ends at midnight. */
   last: boolean;
   log: HourLog;
-  /** Tasks the day's plan has in this time. */
-  planned: string[];
+  /** What the day's plan has in this time. */
+  planned: PlanItem[];
   goals: string[];
   /** The goal the weekly schedule has at this time, or -1. */
   suggested: number;
@@ -219,7 +219,7 @@ function SlotCard({ slot, last, log, planned, goals, suggested, isOpen, onToggle
           <span className="slot-duration">{durationName(slot.end - slot.start, lang)}</span>
         </span>
         <span className="slot-task">
-          {log.task || goalName || (planned.length ? `Plan: ${planned.join(', ')}` : p(['Khaali', 'Empty']))}
+          {log.task || goalName || (planned.length ? `Plan: ${planned.map((x) => x.task).join(', ')}` : p(['Khaali', 'Empty']))}
           {log.task && goalName && <span className="slot-goal">{goalName}</span>}
         </span>
         {q ? <span className="tag slot-tag" style={{ background: q.bg, color: q.fg }}>{p(q.name)}</span>
@@ -230,7 +230,10 @@ function SlotCard({ slot, last, log, planned, goals, suggested, isOpen, onToggle
           {!last && <EndTime slot={slot} onEnd={onEnd} />}
           <input className="input" maxLength={120} placeholder={p(['Is time mein kya kiya?', 'What did you do in this slot?'])} aria-label={p(['Task', 'Task'])}
             value={task} onChange={(e) => type(e.target.value)} onBlur={flush} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
-          {planned.filter((x) => x !== task.trim()).map((x) => (
+          {planned.filter((x) => x.note).map((x) => (
+            <div key={x.start} className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><b>{x.task}:</b> {x.note}</div>
+          ))}
+          {[...new Set(planned.map((x) => x.task))].filter((x) => x !== task.trim()).map((x) => (
             <button key={x} type="button" className="btn" onClick={() => {
               window.clearTimeout(timer.current); typed.current = null; setTask(x);
               // A plan item made from the schedule is named after its goal.

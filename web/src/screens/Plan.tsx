@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { cleanPlan, compare, MIN_ITEM, TASK_MAX, type ItemResult, type PlanItem } from '../../../server/src/dayplan.ts';
+import { cleanPlan, compare, MIN_ITEM, NOTE_MAX, TASK_MAX, type ItemResult, type PlanItem } from '../../../server/src/dayplan.ts';
 import { durationName, parseClock, rangeName, toClock } from '../../../server/src/slots.ts';
 import { goalBlocks, type WeekView } from '../../../server/src/week.ts';
 import { api, today } from '../api.ts';
@@ -29,6 +29,7 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [task, setTask] = useState('');
+  const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
   // Ignore the previous day's answer while the new one loads.
@@ -41,7 +42,7 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
 
-  const clear = () => { setEditing(null); setFrom(''); setTo(''); setTask(''); setError(''); };
+  const clear = () => { setEditing(null); setFrom(''); setTo(''); setTask(''); setNote(''); setError(''); };
   useEffect(clear, [date]);
 
   // The next item usually starts where the last one ended.
@@ -85,7 +86,7 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
     e.preventDefault();
     if (!items || start === null || end === null) return;
     const others = items.filter((_, i) => i !== editing);
-    if (await save([...others, { start, end, task }])) {
+    if (await save([...others, { start, end, task, note }])) {
       toast(editing === null ? p(['Plan mein jud gaya', 'Added to the plan']) : p(['Plan badal diya', 'Plan updated']));
       clear();
     }
@@ -93,7 +94,7 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
 
   const edit = (i: number) => {
     const item = items![i];
-    setEditing(i); setFrom(toClock(item.start)); setTo(toClock(item.end)); setTask(item.task); setError('');
+    setEditing(i); setFrom(toClock(item.start)); setTo(toClock(item.end)); setTask(item.task); setNote(item.note ?? ''); setError('');
     document.getElementById('plan-form')?.scrollIntoView({ block: 'center' });
   };
 
@@ -106,6 +107,12 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
       danger: true
     });
     if (ok && await save(items!.filter((_, k) => k !== i))) clear();
+  };
+
+  /** Edit an item and put the cursor in its detail box. */
+  const addNote = (i: number) => {
+    edit(i);
+    document.getElementById('plan-note')?.focus({ preventScroll: true });
   };
 
   /** What happened to one planned item. */
@@ -160,6 +167,9 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
                 <button type="button" className="icon-btn" aria-label={`${item.task}: ${p(['badlo', 'edit'])}`} onClick={() => edit(i)}>✎</button>
                 <button type="button" className="icon-btn" aria-label={`${item.task}: ${p(['hatao', 'remove'])}`} onClick={() => void remove(i)}>×</button>
               </div>
+              {item.note
+                ? <div className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.note}</div>
+                : date >= today() && <button type="button" className="small bold" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '6px 0', color: 'var(--blue)' }} onClick={() => addNote(i)}>{p(['+ Exactly kya karoge, likho', '+ Add what exactly you’ll do'])}</button>}
               {r && v && (
                 <>
                   <div className="small bold" style={{ color: v.color }}>{v.text}{r.done > 0 && r.onTime < r.done ? p([` · tay time par ${hm(r.onTime)}`, ` · ${hm(r.onTime)} at the planned time`]) : ''}</div>
@@ -185,7 +195,14 @@ export function Plan({ date, onDate }: { date: string; onDate: (d: string) => vo
             <label className="small bold">{p(['Kab se', 'From'])}<input type="time" className="input" value={startValue} onChange={(e) => { setFrom(e.target.value); setError(''); }} /></label>
             <label className="small bold">{p(['Kab tak', 'To'])}<input type="time" className="input" value={endValue} onChange={(e) => { setTo(e.target.value); setError(''); }} /></label>
           </div>
-          <input className="input" maxLength={TASK_MAX} value={task} placeholder={p(['Kya karoge?', 'What will you do?'])} aria-label={p(['Plan ka kaam', 'Planned task'])} onChange={(e) => { setTask(e.target.value); setError(''); }} />
+          <label className="small bold">{p(['Kaam ya goal', 'Task or goal'])}
+            <input className="input" list="plan-goals" maxLength={TASK_MAX} value={task} placeholder={p(['Jaise: Azure', 'e.g. Azure'])} aria-label={p(['Plan ka kaam', 'Planned task'])} onChange={(e) => { setTask(e.target.value); setError(''); }} />
+          </label>
+          <datalist id="plan-goals">{goals.map((g) => <option key={g} value={g} />)}</datalist>
+          <label className="small bold">{p(['Exactly kya karoge? (zaroori nahi)', 'What exactly will you do? (optional)'])}
+            <textarea id="plan-note" className="input" rows={3} maxLength={NOTE_MAX} style={{ padding: '10px 14px', resize: 'vertical' }} value={note}
+              placeholder={p(['Jaise: Virtual Network ka chapter padhna aur 10 sawaal karna', 'e.g. Read the Virtual Network chapter and solve 10 questions'])} onChange={(e) => { setNote(e.target.value); setError(''); }} />
+          </label>
           {error && <div role="alert" className="error">{error}</div>}
           <button className="btn btn-dark" disabled={!task.trim() || start === null || end === null}>{editing === null ? p(['Plan mein jodo', 'Add to the plan']) : p(['Badlav save karo', 'Save changes'])}</button>
           {editing !== null && <button type="button" className="btn" onClick={clear}>{p(['Rehne do', 'Cancel'])}</button>}

@@ -55,3 +55,11 @@ test('a log counts for the item its goal is named after', () => {
   assert.deepEqual(c.items[0].during, [{ task: 'Physics', minutes: 60 }, { task: 'Padhai', minutes: 60 }]);
   assert.deepEqual(c.unplanned, []);
 });
+
+test('the detail of a planned item is kept, and logging it counts', () => {
+  const plan = cleanPlan([{ start: at(9), end: at(10), task: 'Azure', note: ' VNet chapter ' }]);
+  assert.deepEqual(plan, [{ start: at(9), end: at(10), task: 'Azure', note: 'VNet chapter' }]);
+  assert.ok(Array.isArray(plan));
+  assert.equal(compare(plan, [log(9, 'vnet chapter')]).items[0].done, 60);
+  assert.deepEqual(cleanPlan([{ start: at(9), end: at(10), task: 'Azure', note: 'x'.repeat(301) }]), { error: 'bad_plan' });
+});

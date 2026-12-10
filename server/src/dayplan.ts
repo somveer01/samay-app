@@ -6,12 +6,15 @@ import type { HourLog } from './report.ts';
 export const MIN_ITEM = 5;
 export const MAX_ITEMS = 48;
 export const TASK_MAX = 120;
+export const NOTE_MAX = 300;
 
 export interface PlanItem {
   /** Minutes from midnight. */
   start: number;
   end: number;
   task: string;
+  /** What exactly to do in that time, e.g. the topic to study. */
+  note?: string;
 }
 
 export type PlanError = 'bad_plan' | 'overlap';
@@ -23,8 +26,10 @@ export function cleanPlan(items: unknown): PlanItem[] | { error: PlanError } {
   for (const x of items as Partial<PlanItem>[]) {
     const task = typeof x?.task === 'string' ? x.task.trim() : '';
     const { start, end } = x ?? {};
+    const note = typeof x?.note === 'string' ? x.note.trim() : '';
+    if (note.length > NOTE_MAX) return { error: 'bad_plan' };
     if (!task || task.length > TASK_MAX || !Number.isInteger(start) || !Number.isInteger(end) || start! < 0 || end! > 24 * 60 || end! - start! < MIN_ITEM) return { error: 'bad_plan' };
-    out.push({ start: start!, end: end!, task });
+    out.push({ start: start!, end: end!, task, ...(note && { note }) });
   }
   out.sort((a, b) => a.start - b.start);
   return out.some((x, i) => i && x.start < out[i - 1].end) ? { error: 'overlap' } : out;
@@ -33,8 +38,9 @@ export function cleanPlan(items: unknown): PlanItem[] | { error: PlanError } {
 /** Two entries mean the same work when their names match, ignoring case and extra spaces. */
 export const sameName = (task: string) => task.trim().toLowerCase().replace(/\s+/g, ' ');
 
-const counts = (log: { task: string; goal: string }, item: { task: string }) =>
-  sameName(item.task) === sameName(log.task) || (!!log.goal && sameName(item.task) === sameName(log.goal));
+const counts = (log: { task: string; goal: string }, item: { task: string; note?: string }) =>
+  sameName(item.task) === sameName(log.task) || (!!item.note && sameName(item.note) === sameName(log.task)) ||
+  (!!log.goal && sameName(item.task) === sameName(log.goal));
 
 const overlap = (a: { start: number; end: number }, b: { start: number; end: number }) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
 
@@ -70,7 +76,8 @@ function addTo(list: Spent[], task: string, minutes: number) {
   else list.push({ task, minutes });
 }
 
-/** A log counts for a planned item when its task, or the goal chosen for it, has the item's name. */
+/** A log counts for a planned item when its task is the item's name or detail, or the goal chosen
+ *  for it has the item's name. */
 export function compare(plan: PlanItem[], rows: HourLog[], ends?: number[], goals: string[] = []): Comparison {
   const slots = new Map(slotsFor(ends).map((s) => [s.hour, s]));
   const logged = rows.flatMap((r) => {
